@@ -5,9 +5,9 @@ from dataclasses import asdict, replace
 from time import monotonic
 
 from runtime.errors import StopRun, Unreachable
+from runtime.recorder import Recorder
 from watering.adapter import AdapterError, StarDojoAdapter
 from watering.evaluator import Observation, inspect
-from watering.recorder import Recorder
 
 from .memory import TaskMemory
 from .model import Bailian, Response

@@ -10,12 +10,12 @@ from agent.choices import select
 from runtime import paths
 from runtime.errors import StopRun
 from runtime.lock import game_lock
+from runtime.recorder import Recorder
 from tests.test_batch import reply as water_reply
 from tests.test_care_runner import MixedFarm
 from tests.test_care_runner import reply as care_reply
 from tests.test_journey import JourneyFarm
 from tests.test_runner import SimFarm
-from watering.recorder import Recorder
 
 
 class PanelDispatchTests(TestCase):

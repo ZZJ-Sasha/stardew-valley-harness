@@ -8,9 +8,9 @@ from math import isfinite
 from typing import Callable
 
 from runtime.errors import StopRun
+from runtime.recorder import Recorder
 from watering.adapter import TRAVEL_EXITS, RequestTimeout, StarDojoAdapter
 from watering.evaluator import JOURNEY_ID, SAMPLE_PLAYERS, Point, Stack, _bag, _point
-from watering.recorder import Recorder
 
 PRICES = {"472": 20, "477": 70}
 OPEN, CLOSE = 900, 1700

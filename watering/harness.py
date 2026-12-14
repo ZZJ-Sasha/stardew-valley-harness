@@ -4,11 +4,11 @@ import time
 from dataclasses import asdict, replace
 
 from runtime.errors import StopRun
+from runtime.recorder import Recorder
 from watering.evaluator import SAMPLE_PLAYERS, WATERING_CAN, Goal, Observation, evaluate, inspect
 
 from .adapter import AdapterError, RequestTimeout, StarDojoAdapter
 from .policy import Action, decide
-from .recorder import Recorder
 
 
 def validate(action: Action, goal: Goal, state: Observation) -> None:

@@ -4,11 +4,11 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from runtime.errors import StopRun
+from runtime.recorder import Recorder
 from watering.adapter import StarDojoAdapter
 from watering.evaluator import PRODUCE, WATERING_CAN, Goal, Observation, evaluate
 from watering.harness import Harness, check_water_land
 from watering.policy import decide_nearby
-from watering.recorder import Recorder
 
 from .land_skills import TOOLS, AdjacentSkill, ClearSkill, PlantSkill, TillSkill, Unavailable, land_at
 

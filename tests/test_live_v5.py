@@ -9,9 +9,9 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from runtime.errors import StopRun
+from runtime.recorder import Recorder
 from tests import live_v5 as live
 from tests.v5_fixture import frame5
-from watering.recorder import Recorder
 
 
 class AcceptanceTests(TestCase):

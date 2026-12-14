@@ -6,9 +6,9 @@ from unittest.mock import Mock, call, patch
 
 from agent.navigation import Travel, inspect_world, route
 from runtime.errors import StopRun
+from runtime.recorder import Recorder
 from tests.v5_fixture import frame5
 from watering.adapter import AdapterError, RequestTimeout, StarDojoAdapter
-from watering.recorder import Recorder
 
 
 def frame6():

@@ -14,11 +14,11 @@ from agent.navigation import inspect_world
 from runtime.errors import StopRun
 from runtime.lock import game_lock
 from runtime.paths import JOURNEY_SAVE, ROOT, RUNS
+from runtime.recorder import Recorder
 from tests.live_v3 import TILES, valid_png
 from tests.live_v5 import BARE, DEBRIS, LOWER, TILLED, UPPER, crops, expected_steps, fields, seeds
 from watering.adapter import AdapterError, StarDojoAdapter
 from watering.evaluator import JOURNEY_ID, _point, inspect
-from watering.recorder import Recorder
 
 OUT = ("Farm", "BusStop", "Town", "SeedShop")
 BACK = OUT[::-1]

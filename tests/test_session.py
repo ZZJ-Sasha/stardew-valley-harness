@@ -9,9 +9,9 @@ from unittest import TestCase
 
 from agent.session import SessionMemory
 from runtime.errors import StopRun
+from runtime.recorder import _summary
 from tests.test_farm_state import mixed_frame
 from tests.test_harness import frame
-from watering.recorder import _summary
 
 
 class SessionTests(TestCase):

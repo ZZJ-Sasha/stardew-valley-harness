@@ -31,7 +31,7 @@ class CommandTests(TestCase):
 
     def test_replay_needs_no_game_or_model(self):
         with patch("main.StarDojoAdapter") as game, patch("agent.model.Bailian") as model, \
-                patch("agent.replay.replay") as replay:
+                patch("runtime.replay.replay") as replay:
             self.assertEqual(self.invoke("replay", "sample"), 0)
             replay.assert_called_once_with(paths.RUNS, "sample")
             game.assert_not_called()

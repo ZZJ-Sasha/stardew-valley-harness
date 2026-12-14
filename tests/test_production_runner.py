@@ -7,9 +7,9 @@ from unittest.mock import Mock, call, patch
 from agent.model import Bailian, Response
 from agent.production_runner import ProductionRunner
 from runtime.errors import StopRun
+from runtime.recorder import Recorder
 from tests.test_land_skills import ProductionFarm
 from watering.adapter import RequestTimeout, StarDojoAdapter
-from watering.recorder import Recorder
 
 LOWER = "把下排六格可用土地全部种上防风草"
 AUTO = "帮我种五格防风草"
@@ -134,7 +134,7 @@ class ProductionTests(TestCase):
         self.end("stopped")
 
     def test_three_commands_replay_then_append(self):
-        from agent.replay import replay
+        from runtime.replay import replay
 
         first = self.command("在上排种三格羽衣甘蓝")
         replay(self.root, self.directory.name)

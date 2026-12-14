@@ -8,10 +8,10 @@ from runtime import paths
 from runtime.errors import StopRun
 from runtime.lock import game_lock
 from runtime.paths import GAME, JOURNEY_SAVE, MIXED_SAVE, MOD, PRODUCTION_SAVE, SAVE
+from runtime.recorder import Recorder
 from watering.adapter import AdapterError, StarDojoAdapter
 from watering.evaluator import JOURNEY_ID, SAMPLE_PLAYERS, Goal, inspect
 from watering.harness import Harness
-from watering.recorder import Recorder
 
 
 def journey_summary(raw: dict) -> str:
@@ -130,7 +130,7 @@ def main() -> int:
     args = command_line()
     try:
         if args.command == "replay":
-            from agent.replay import replay
+            from runtime.replay import replay
             replay(paths.RUNS, args.run_id)
             return 0
         adapter = StarDojoAdapter()

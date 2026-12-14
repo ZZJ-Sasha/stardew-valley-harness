@@ -12,8 +12,8 @@ from time import monotonic
 from main import dispatch
 from runtime.errors import StopRun
 from runtime.lock import game_lock
+from runtime.recorder import Recorder
 from watering.adapter import AdapterError
-from watering.recorder import Recorder
 
 from .preflight import Prepared, prepare, state
 from .progress import Progress

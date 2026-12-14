@@ -5,8 +5,8 @@ from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
 
-from agent.replay import format_work, replay
 from runtime.errors import StopRun
+from runtime.replay import format_work, replay
 
 
 class ReplayTests(unittest.TestCase):

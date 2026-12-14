@@ -8,7 +8,7 @@ import zlib
 from datetime import datetime
 from pathlib import Path
 
-from watering.recorder import Recorder
+from runtime.recorder import Recorder
 
 
 class RecorderTests(unittest.TestCase):

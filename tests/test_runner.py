@@ -9,10 +9,10 @@ from unittest.mock import Mock, call, patch
 from agent.model import Bailian
 from agent.runner import AgentRunner
 from runtime.errors import StopRun
+from runtime.recorder import Recorder
 from tests.test_harness import frame
 from tests.test_planner import answer, sample
 from watering.adapter import AdapterError, RequestTimeout, StarDojoAdapter
-from watering.recorder import Recorder
 
 TASK = "浇上排最右三株"
 

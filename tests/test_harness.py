@@ -4,11 +4,11 @@ import unittest
 from unittest.mock import Mock, call, patch
 
 from runtime.errors import StopRun
+from runtime.recorder import Recorder
 from watering.adapter import AdapterError, RequestTimeout, StarDojoAdapter
 from watering.evaluator import inspect
 from watering.harness import Harness
 from watering.policy import Action, decide
-from watering.recorder import Recorder
 
 
 def frame(position=(64, 17), facing=2, slot=3, *, watered=False, other=False, busy=False):

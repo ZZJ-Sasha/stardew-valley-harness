@@ -10,6 +10,7 @@ from agent.journey_memory import JourneyMemory
 from agent.model import Bailian
 from agent.production_runner import ProductionRunner
 from runtime.errors import StopRun
+from runtime.recorder import Recorder
 from tests.test_farm_state import mixed_frame
 from tests.test_journey import JourneyFarm
 from tests.test_land_skills import ProductionFarm
@@ -17,7 +18,6 @@ from tests.test_navigation import frame6
 from tests.test_production_runner import reply
 from tests.test_runner import SimFarm
 from tests.v5_fixture import frame5
-from watering.recorder import Recorder
 from web.preflight import prepare, state
 
 

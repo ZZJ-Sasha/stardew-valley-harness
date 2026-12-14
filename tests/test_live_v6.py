@@ -10,9 +10,9 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 import main
-from agent.replay import replay
 from runtime import paths
 from runtime.errors import StopRun
+from runtime.replay import replay
 from tests import live_v6 as live
 from tests.test_journey import JourneyFarm
 from tests.test_production_runner import reply
