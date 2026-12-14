@@ -18,6 +18,14 @@ class RequestTimeout(AdapterError):
 _EOF = b"<EOF>"
 _MAX_FRAME = 64 * 1024 * 1024  # 包括 Base64 RGBA 截图和结束标记
 
+# 对外只暴露相邻地图名，不能把未经核验的坐标或任意插件指令发给游戏。
+TRAVEL_EXITS = {
+    "Farm": ("BusStop",),
+    "BusStop": ("Farm", "Town"),
+    "Town": ("BusStop", "SeedShop"),
+    "SeedShop": ("Town",),
+}
+
 
 def _check_int(name: str, value: int, minimum: int, maximum: int) -> None:
     if type(value) is not int or not minimum <= value <= maximum:
@@ -99,6 +107,26 @@ class StarDojoAdapter:
 
     def use(self) -> None:
         self._ack("use")
+
+    def travel(self, origin: str, destination: str) -> None:
+        if not isinstance(origin, str) or destination not in TRAVEL_EXITS.get(origin, ()):
+            raise AdapterError("只能在实验路线的相邻地图间移动。")
+        self._ack(f"travel%{origin}%{destination}")
+
+    def wait_open(self) -> None:
+        self._ack("wait_open")
+
+    def shop_open(self) -> None:
+        self._ack("shop_open")
+
+    def buy_seed(self, seed: str, price: int) -> None:
+        if not isinstance(seed, str) or seed not in PRODUCE:
+            raise AdapterError("商店只允许购买实验种子。")
+        _check_int("批准单价", price, 1, 2**31 - 1)
+        self._ack(f"buy_seed%{seed}%{price}")
+
+    def shop_close(self) -> None:
+        self._ack("shop_close")
 
     def clear_tile(self, x: int, y: int, obstacle_id: str) -> None:
         _check_tile(x, y)
