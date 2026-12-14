@@ -34,9 +34,10 @@ _CHAINS = {
 _ERRORS = (sqlite3.Error, OSError, AttributeError, KeyError, TypeError, ValueError, RecursionError)
 
 
-def _check_progress(state: Observation, cp: Checkpoint) -> None:
+def _check_progress(state: Observation, cp: Checkpoint, original: ProductionTask | None = None) -> None:
     task = cp.task
-    original = parse_production(cp.text)
+    if original is None:
+        original = parse_production(cp.text)
     if original and original.extra and original.seed is None and task.seed in PRODUCE:
         original = replace(original, seed=task.seed)
     allowed = {n for n in PLOT if (task.scope == "all" or n[0] == task.scope)
