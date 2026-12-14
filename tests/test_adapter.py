@@ -5,6 +5,18 @@ from watering.adapter import AdapterError, RequestTimeout, StarDojoAdapter
 
 
 class AdapterTests(unittest.TestCase):
+    def test_harvest_commands_are_distinct_and_restricted(self):
+        self.sock.recv.return_value = b"Message received<EOF>"
+        self.adapter.harvest_crop(61, 18, "472")
+        self.sock.sendall.assert_called_with(b"harvest_crop%61%18%472")
+        self.adapter.harvest_with_scythe(59, 18, "477")
+        self.sock.sendall.assert_called_with(b"harvest_with_scythe%59%18%477")
+        with self.assertRaises(AdapterError):
+            self.adapter.harvest_crop(59, 18, "477")
+        with self.assertRaises(AdapterError):
+            self.adapter.harvest_with_scythe(60, 18, "472")
+        self.assertEqual(self.sock.sendall.call_count, 2)
+
     def setUp(self):
         patcher = patch("watering.adapter.socket.create_connection")
         self.connect = patcher.start()

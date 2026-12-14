@@ -94,9 +94,20 @@ class StarDojoAdapter:
         self._ack("use")
 
     def water_crop(self, x: int, y: int, seed: str) -> None:
-        # 动态目标必须来自受限实验田，水壶朝向及土壤状态再由插件当帧复查。
+        self._crop_command("water_crop", x, y, seed)
+
+    def harvest_crop(self, x: int, y: int, seed: str) -> None:
+        self._crop_command("harvest_crop", x, y, seed)
+
+    def harvest_with_scythe(self, x: int, y: int, seed: str) -> None:
+        self._crop_command("harvest_with_scythe", x, y, seed)
+
+    def _crop_command(self, name: str, x: int, y: int, seed: str) -> None:
+        # 命令名由本地技能选择，地块、种子、采收方式在发包前先校验一次。
+        allowed = {"water_crop": ("472", "477"), "harvest_crop": ("472",),
+                   "harvest_with_scythe": ("477",)}
         _check_int("作物 Y", y, 18, 19)
         _check_int("作物 X", x, 59, 67 if y == 18 else 65)
-        if seed != ("477" if (x, y) == (59, 18) else "472"):
+        if seed not in allowed.get(name, ()) or seed != ("477" if (x, y) == (59, 18) else "472"):
             raise AdapterError("目标作物与原始实验田不一致。")
-        self._ack(f"water_crop%{x}%{y}%{seed}")
+        self._ack(f"{name}%{x}%{y}%{seed}")

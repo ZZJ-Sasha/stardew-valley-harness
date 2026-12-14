@@ -3,10 +3,10 @@ from unittest import TestCase
 from unittest.mock import Mock
 
 from agent.routes import route
-from agent.skills import SkillExecutor, Unavailable, WATER
+from agent.skills import GRAB, SCYTHE, SkillExecutor, Unavailable, WATER
 from agent.world import Farm
 from tests.test_farm_state import mixed_frame
-from watering.evaluator import StopRun, inspect
+from watering.evaluator import StopRun, Stack, inspect
 
 
 class SkillTests(TestCase):
@@ -33,3 +33,36 @@ class SkillTests(TestCase):
         self.executor.harness.run = Mock(return_value=replace(self.state, save_id="396780002"))
         with self.assertRaises(StopRun):
             self.executor.perform(WATER, goal, self.state)
+
+    def test_harvest_requires_both_crop_and_inventory_evidence(self):
+        goal = Farm(self.state).goal("A3", require_dry=False)
+        verify = self.executor.skills[GRAB].verify
+        raw = mixed_frame()
+        raw["Crops"] = [c for c in raw["Crops"] if c["position"] != "61, 18"]
+        empty = inspect(raw)
+        self.assertIsNone(verify(self.state, empty, goal))
+        stack = Stack("24", 1, 0)
+        before = replace(self.state, bag=(*self.state.bag[:5], stack))
+        after = replace(empty, bag=(*empty.bag[:5], Stack("24", 2, 0), Stack("24", 1, 2)))
+        self.assertIsNone(verify(before, replace(before, bag=after.bag), goal))
+        self.assertEqual(verify(before, after, goal), {"24": 2})
+        changed = after.crops.copy()
+        del changed[60, 18]
+        with self.assertRaises(StopRun):
+            verify(before, replace(after, crops=changed), goal)
+        with self.assertRaises(StopRun):
+            verify(before, replace(after, bag=(Stack("250", 1, 0),)), goal)
+
+    def test_never_send_an_action_when_preconditions_fail(self):
+        goal = Farm(self.state).goal("A1")
+        with self.assertRaises(Unavailable):
+            self.executor.perform(SCYTHE, goal, replace(self.state, bag=()))
+        with self.assertRaises(StopRun):
+            self.executor.perform(GRAB, goal, self.state)
+        with self.assertRaises(StopRun):
+            self.executor.perform(GRAB, Farm(self.state).goal("A4"), self.state)
+        crop = self.state.details[goal.tile]
+        self.state.details[goal.tile] = replace(crop, can_store=False)
+        with self.assertRaises(Unavailable):
+            self.executor.perform(SCYTHE, goal, self.state)
+        self.assertEqual(self.executor.harness.adapter.method_calls, [])
