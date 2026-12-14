@@ -3,7 +3,7 @@
 import json
 from dataclasses import dataclass
 
-from watering.evaluator import StopRun
+from watering.evaluator import StopRun, WATERING_CAN
 
 from .care import CareTask, SKILLS
 from .model import MODEL, Response
@@ -35,7 +35,7 @@ def request(text: str, task: CareTask, farm: Farm, jobs: dict[str, str],
     payload = {"task": text, "world": farm.describe(), "eligible": groups, "order": task.order,
                "available_skills": list(groups), "completed": completed.copy(), "skipped": skipped.copy(),
                "bag": {"free_slots": state.bag.count(None), "products": state.products(),
-                       "scythe": state.scythe_slot() is not None, "watering_can": "Watering Can" in state.inventory}}
+                       "scythe": state.scythe_slot() is not None, "watering_can": WATERING_CAN in state.inventory}}
     orders = ["harvest_first", "water_first", "interleave"] if task.order == "auto" else [task.order]
     fields = {
         "strategy": {"type": "string", "enum": orders},

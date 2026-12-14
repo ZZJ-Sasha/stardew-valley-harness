@@ -282,3 +282,23 @@ class CareRunnerTests(TestCase):
             self.command("收获下排成熟的作物")
         self.game.harvest_crop.assert_called_once()
         self.assert_end("stopped")
+
+    def test_unreachable_replans_only_for_the_remaining_targets(self):
+        # 封住首个手摘站位周围四格，其他目标仍可通过不同站位采收。
+        self.farm.blocked = {(61, 17), (62, 18), (61, 19), (60, 18)}
+        done = self.command("只收获上排的防风草")
+        self.assertEqual([item["target"] for item in done], ["A2"])
+        self.assertEqual(self.model.complete.call_count, 2)
+        payload = json.loads(self.model.complete.call_args.args[0]["messages"][1]["content"])
+        self.assertEqual(payload["eligible"], {"harvest_crop": ["A2"]})
+        self.assertEqual(payload["skipped"][0]["target"], "A3")
+        self.assert_end("partial")
+
+    def test_never_ask_more_than_three_times(self):
+        self.game.move.return_value = False
+        with self.assertRaisesRegex(StopRun, "三次规划"):
+            self.command("把成熟的作物全部收获")
+        self.assertEqual(self.model.complete.call_count, 3)
+        self.game.harvest_crop.assert_not_called()
+        self.game.harvest_with_scythe.assert_not_called()
+        self.assert_end("stopped")

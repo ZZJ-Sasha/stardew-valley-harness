@@ -59,7 +59,12 @@ def _survey(entry: dict) -> str:
             f"背包空位 {entry['free_slots']} · {'有' if entry['scythe'] else '无'}镰刀 · {products}")
 
 
-def _skill_result(entry: dict) -> str:
+def format_plan(strategy: str, route: str, reason: str, steps: list[dict]) -> str:
+    order = " → ".join(map(_step, steps)) or "无"
+    return f"[计划] {_ORDERS[strategy]} · {_ROUTES[route]} · {reason}\n[顺序] {order}"
+
+
+def format_skill(entry: dict) -> str:
     if entry["result"] == "skipped":
         return f"[跳过] {_step(entry)} · {entry['reason']}"
     if entry["result"] != "success":
@@ -107,11 +112,9 @@ def _render(entry: dict, directory: Path, *, care: bool = False) -> str:
     if event == "farm_survey":
         return _survey(entry)
     if event == "care_plan":
-        steps = " → ".join(map(_step, entry["steps"])) or "无"
-        return (f"[计划] {_ORDERS[entry['strategy']]} · {_ROUTES[entry['route']]} · {entry['reason']}\n"
-                f"[顺序] {steps}")
+        return format_plan(entry["strategy"], entry["route"], entry["reason"], entry["steps"])
     if event == "skill_result":
-        return _skill_result(entry)
+        return format_skill(entry)
     if event == "survey":
         return (f"[盘点] 已浇 {len(entry['wet'])}，未浇 {len(entry['dry'])} · "
                 f"水 {entry['water_left']} · 体力 {entry['stamina']}\n[未浇] {' '.join(entry['dry']) or '无'}")

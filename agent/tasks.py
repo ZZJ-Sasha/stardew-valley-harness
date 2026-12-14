@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 
 from watering.evaluator import StopRun
 
-from .world import Farm
+from .world import Farm, _TILES
 
 STRATEGIES = ("left_to_right", "right_to_left", "nearest_first", "snake")
 _NUMBER = r"[0-9零一二两三四五六七八九十百]+"
@@ -158,6 +158,15 @@ def targets(task: Task, farm: Farm) -> Targets:
         if not set(task.ids) <= set(names):
             raise StopRun("指定编号的作物不存在。")
         names = list(task.ids)
+    elif task.mode == "fixed":
+        # 收获后留下的是空格，不能把相邻活株挪进用户原来指定的边界。
+        slots = [n for n in _TILES if task.scope == "all" or n[0] == task.scope]
+        sign = -1 if (task.edge or task.strategy) == "right_to_left" else 1
+        slots.sort(key=lambda n: (n[0], sign * _TILES[n][0]))
+        selected = slots[:task.quantity]
+        if any(n not in names for n in selected):
+            raise StopRun("指定的固定范围内有空地或枯株，请按编号选择存活作物。")
+        names = selected
     elif task.mode == "middle":
         center = 5 if task.scope == "A" else 4
         radius = task.quantity // 2

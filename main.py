@@ -16,6 +16,7 @@ RUNS = ROOT / "runs"
 GAME = Path.home() / "Library/Application Support/Steam/steamapps/common/Stardew Valley/Contents/MacOS"
 MOD = Path.home() / "Library/Application Support/StardewHarness/Mods/StardojoMod"
 SAVE = Path.home() / ".config/StardewValley/Saves/StarDojo_396780002"
+MIXED_SAVE = SAVE.parent / "AgentV4_496780004"
 
 
 def doctor(adapter: StarDojoAdapter) -> None:
@@ -32,6 +33,10 @@ def doctor(adapter: StarDojoAdapter) -> None:
             print(f"[文件] {name} 就绪")
     if missing:
         raise StopRun("请检查实验环境安装。")
+    if all((MIXED_SAVE / f).is_file() for f in (MIXED_SAVE.name, "SaveGameInfo")):
+        print("[文件] Agent V4 混合样例就绪")
+    else:
+        print("[提示] 缺少 Agent V4 混合样例，仍可使用原实验档。")
     raw = adapter.observe()
     print(f"[连接] 127.0.0.1:{adapter.port} 已返回观察")
     if raw.get("WorldReady") is False:

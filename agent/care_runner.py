@@ -14,7 +14,7 @@ from .batch import MAX_PLANS
 from .care import CareTask, parse_care
 from .care_plan import Plan, request, validate
 from .model import Bailian, Response
-from .replay import format_work
+from .replay import format_plan, format_skill, format_work
 from .runner import finish
 from .session import SessionMemory
 from .skills import GRAB, SCYTHE, WATER, SkillExecutor, Unavailable
@@ -46,7 +46,8 @@ class CareRunner:
               f" · 生长正常 {len(groups['healthy'])} · 空地 {len(groups['empty'])} · 枯死 {len(groups['dead'])}")
         for name, label in LABEL.items():
             print(f"[{label}] {' '.join(groups[name]) or '无'}")
-        print(f"[资源] 水 {state.water_left} · 体力 {state.stamina:g} · 背包空位 {slots}"
+        water = "未携带水壶" if state.water_left == -1 else f"水 {state.water_left}"
+        print(f"[资源] {water} · 体力 {state.stamina:g} · 背包空位 {slots}"
               f" · {'有' if state.scythe_slot() is not None else '无'}镰刀")
 
     def skip(self, target: str, reason: str) -> None:
@@ -70,8 +71,7 @@ class CareRunner:
         self.log.record("model_response", round=self.calls, **asdict(response))
         plan = validate(response, task, farm, self.pending)
         self.log.record("care_plan", strategy=plan.order, route=plan.route, reason=plan.reason, steps=plan.steps)
-        print(f"[策略] {plan.order} · {plan.route} · {plan.reason}")
-        print("[顺序] " + " → ".join(LABEL[s["skill"]] + s["target"] for s in plan.steps))
+        print(format_plan(plan.order, plan.route, plan.reason, plan.steps))
         water = sum(s["skill"] == WATER for s in plan.steps)
         tools = [label for key, label in ((SCYTHE, "镰刀"), (WATER, "水壶")) if key in self.pending.values()]
         print(f"[预计] 水 {water} 份，浇水消耗 {2*water} 点体力。工具需求：{'、'.join(tools) or '手摘'}")
@@ -171,8 +171,9 @@ class CareRunner:
                 self.pending.pop(name)
                 done = dict(target=name, skill=skill, result="success", inventory_delta=result.inventory_delta)
                 self.completed.append(done)
-                self.log.record("skill_result", **done, reason="游戏回读验证通过")
-                print(f"[验证] {LABEL[skill]} {name} · {result.inventory_delta or '已浇水'}")
+                event = dict(**done, reason="已浇水" if skill == WATER else "已清空目标格并入袋")
+                self.log.record("skill_result", **event)
+                print(format_skill(event))
                 current = Farm(result.after)
 
         # 独立核对整块田和全背包增量。不能用任务计数代替结果验证。

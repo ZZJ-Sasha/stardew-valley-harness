@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from typing import Protocol
 
 from watering.adapter import RequestTimeout, StarDojoAdapter
-from watering.evaluator import Goal, Observation, StopRun, evaluate, PRODUCE
+from watering.evaluator import Goal, Observation, PRODUCE, StopRun, WATERING_CAN, evaluate
 from watering.harness import Harness
 from watering.policy import Unreachable, decide_nearby, nearby_approaches
 from watering.recorder import Recorder
@@ -35,7 +35,7 @@ class WaterSkill:
     def can_execute(self, state: Observation, goal: Goal) -> str | None:
         if state.watered(goal):
             return "已经浇过水"
-        if "Watering Can" not in state.inventory or not state.water_left or state.water_left < 1:
+        if WATERING_CAN not in state.inventory or state.water_left is None or state.water_left < 1:
             return "缺少水壶或水量不足"
         if state.stamina < 3:
             return "体力不足"

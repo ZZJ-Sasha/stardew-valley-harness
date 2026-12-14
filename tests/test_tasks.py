@@ -41,6 +41,13 @@ class TaskTests(TestCase):
         with self.assertRaises(StopRun):
             parse_task("继续").continuation(None)
 
+    def test_harvested_cells_do_not_move_fixed_water_targets(self):
+        del self.farm.state.crops[65, 19]
+        with self.assertRaises(StopRun):
+            targets(parse_task("浇下排最右三株"), self.farm)
+        self.assertEqual(targets(parse_task("浇下排最右三株干作物"), self.farm).dry,
+                         ("B6", "B5", "B4"))
+
     def test_survey_and_fill(self):
         self.wet("A9", "A8", "A7")
         for text in ["检查有没有漏浇的", "检查农场还有多少株没有浇水"]:
