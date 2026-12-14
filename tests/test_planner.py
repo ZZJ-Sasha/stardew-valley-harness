@@ -1,0 +1,67 @@
+import json
+from dataclasses import replace
+from unittest import TestCase
+
+from agent.model import MODEL, Response
+from agent.planner import Intent, check_instruction, parse, request_for, target_pool
+from agent.world import Farm
+from watering.evaluator import Observation, StopRun
+
+
+def sample():
+    crops = {(x, y): ("477" if (x, y) == (59, 18) else "472", False)
+             for y, end in ((18, 67), (19, 65)) for x in range(59, end + 1)}
+    return Farm(Observation((64, 15), 2, ("Axe", None, "Watering Can"), 0, "Axe",
+                            270, False, crops, 40, True))
+
+
+def answer(**changes):
+    data = dict(observation_id=1, action="water_crop", target="A9", quantity=3,
+                row="A", priority="right", reason="从最右边开始。")
+    data.update(changes)
+    return Response(MODEL, json.dumps(data, ensure_ascii=False), 27, 1500, 100, .00038, "stop")
+
+
+class PlannerTests(TestCase):
+    def test_request_contains_no_personal_or_screen_data(self):
+        farm = sample()
+        req = request_for("浇上排最右三株", farm, 1, [], None, list(farm.dry))
+        self.assertFalse(req["extra_body"]["enable_thinking"])
+        schema = req["response_format"]["json_schema"]
+        self.assertTrue(schema["strict"])
+        self.assertFalse(schema["schema"]["additionalProperties"])
+        self.assertEqual(schema["schema"]["properties"]["target"]["enum"], [*farm.dry, "NONE"])
+        self.assertEqual(len(json.loads(req["messages"][1]["content"])["world"]["crops"]), 16)
+        for private in ("Agent Farming", "SaveId", "ScreenShot", "ALIYUN_API_KEY"):
+            self.assertNotIn(private, str(req))
+
+    def test_check_regions(self):
+        for task, intent, targets in [
+            ("浇上面一排最右边的三株作物", Intent(3, "A", "right"), ["A9", "A8", "A7"]),
+            ("浇下排最左两株", Intent(2, "B", "left"), ["B1", "B2"]),
+            ("浇距离我最近的一株", Intent(1, "any", "nearest"), ["A6"]),
+            ("给第二排左边5棵浇水", Intent(5, "B", "left"), ["B1", "B2", "B3", "B4", "B5"]),
+        ]:
+            check_instruction(task, intent)
+            self.assertEqual(target_pool(sample(), intent), targets)
+
+    def test_invalid_task_or_misinterpretation(self):
+        for task in ("浇下排最右三株", "浇上排最左三株", "浇上排最右五株", "不要浇三株", "去镇上买东西",
+                     "浇上排最右13株", "浇上排最右十三株", "先浇两株再浇三株"):
+            with self.subTest(task=task), self.assertRaises(StopRun):
+                check_instruction(task, Intent(3, "A", "right"))
+
+    def test_do_not_replace_wet_targets(self):
+        farm = sample()
+        farm.state.crops[67, 18] = ("472", True)
+        with self.assertRaises(StopRun):
+            target_pool(farm, Intent(3, "A", "right"))
+
+    def test_response_validation(self):
+        self.assertEqual(parse(answer(), 1, ["A9"]).target, "A9")
+        for result in (answer(observation_id=2), answer(quantity=True), answer(action="move"),
+                       answer(quantity=6), answer(target="B1"), answer(target="A9%use"),
+                       answer(extra=0), answer(reason="\x1b"), answer(action="stop", target="NONE", quantity=0),
+                       replace(answer(), finish_reason="length"), replace(answer(), content="{}")):
+            with self.assertRaises(StopRun):
+                parse(result, 1, ["A9"])
