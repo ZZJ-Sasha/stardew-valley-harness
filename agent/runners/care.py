@@ -4,12 +4,11 @@ from contextlib import closing
 from dataclasses import asdict, replace
 from time import monotonic
 
-from agent.batch import MAX_PLANS
-from agent.choices import Chooser, select
 from agent.llm.bailian import Bailian, Response
 from agent.memory.session import SessionMemory
 from agent.planning.care import Plan, request, validate
-from agent.runner import finish
+from agent.runners.choices import Chooser, select
+from agent.runners.common import MAX_PLANS, finish
 from agent.skills.base import Unavailable
 from agent.skills.executor import SkillExecutor
 from agent.tasks.care import CareTask, parse_care

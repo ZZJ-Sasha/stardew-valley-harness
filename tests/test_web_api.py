@@ -26,7 +26,7 @@ class PanelApiTests(TestCase):
         self.game = Mock(spec_set=StarDojoAdapter, wraps=self.farm)
         self.model = Mock()
         self.model.complete.side_effect = reply
-        for change in (patch("agent.production_runner.Bailian", return_value=self.model),
+        for change in (patch("agent.runners.production.Bailian", return_value=self.model),
                        patch("agent.llm.bailian.project_key", side_effect=AssertionError("禁止使用真实密钥")),
                        patch("time.sleep"), patch("builtins.print")):
             contexts.enter_context(change)

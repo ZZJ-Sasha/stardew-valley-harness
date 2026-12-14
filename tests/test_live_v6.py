@@ -27,7 +27,7 @@ class LiveV6Tests(TestCase):
         self.game = JourneyFarm()
         for swap in (patch.object(paths, "RUNS", self.runs), patch.object(live, "RUNS", self.runs),
                      patch.object(main, "StarDojoAdapter", return_value=self.game), patch("time.sleep"),
-                     patch("agent.production_runner.Bailian", return_value=Mock(complete=Mock(side_effect=reply)))):
+                     patch("agent.runners.production.Bailian", return_value=Mock(complete=Mock(side_effect=reply)))):
             swap.start()
             self.addCleanup(swap.stop)
         live.check_initial(self.game.observe())

@@ -212,7 +212,7 @@ def execute(game: StarDojoAdapter, before: dict, case: Case, repeat: bool = Fals
 
 def check_resume(game: StarDojoAdapter) -> None:
     """在真实播种和 SQLite 提交完成后中断，第二次运行只允许给 B4 浇水。"""
-    from agent.production_runner import ProductionRunner
+    from agent.runners.production import ProductionRunner
     from runtime.recorder import Recorder
 
     class InterruptAfterPlant(ProductionRunner):

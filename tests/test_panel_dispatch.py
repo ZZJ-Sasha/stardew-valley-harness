@@ -6,7 +6,7 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 import main
-from agent.choices import select
+from agent.runners.choices import select
 from runtime import paths
 from runtime.errors import StopRun
 from runtime.lock import game_lock
@@ -25,8 +25,8 @@ class PanelDispatchTests(TestCase):
         self.root = Path(temp.name) / "runs"
         for swap in (patch("time.sleep"), patch("builtins.print"),
                      patch("sys.stdin.isatty", side_effect=AssertionError("网页不读取终端")),
-                     patch("agent.batch.Bailian", return_value=Mock(complete=Mock(side_effect=water_reply))),
-                     patch("agent.care_runner.Bailian", return_value=Mock(complete=Mock(side_effect=care_reply)))):
+                     patch("agent.runners.watering.Bailian", return_value=Mock(complete=Mock(side_effect=water_reply))),
+                     patch("agent.runners.care.Bailian", return_value=Mock(complete=Mock(side_effect=care_reply)))):
             swap.start()
             self.addCleanup(swap.stop)
 

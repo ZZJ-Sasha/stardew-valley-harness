@@ -5,10 +5,10 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from agent.journey import JourneyRunner
 from agent.memory.journey import JourneyMemory
 from agent.preflight.journey import analyze_journey
-from agent.production_runner import ProductionRunner
+from agent.runners.journey import JourneyRunner
+from agent.runners.production import ProductionRunner
 from game.adapter import StarDojoAdapter
 from runtime.errors import StopRun
 from runtime.recorder import Recorder

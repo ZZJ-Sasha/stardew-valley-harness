@@ -6,9 +6,9 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import Mock, call, patch
 
-from agent.batch import BatchRunner
 from agent.llm.bailian import Bailian, Response
 from agent.memory.session import SessionMemory
+from agent.runners.watering import BatchRunner
 from game.adapter import AdapterError, RequestTimeout, StarDojoAdapter
 from game.observation import inspect
 from runtime.errors import StopRun

@@ -10,6 +10,7 @@ from unittest.mock import Mock, patch
 from fastapi.testclient import TestClient
 from playwright.sync_api import expect, sync_playwright
 
+from agent.runners import care, production, watering
 from tests.test_batch import reply as water_reply
 from tests.test_care_runner import MixedFarm
 from tests.test_care_runner import reply as care_reply
@@ -23,8 +24,8 @@ ORIGIN = "http://" + HOST
 
 def scenario(browser, game, folder, *, width=375):
     with ExitStack() as ctx:
-        for name, fake in [("production_runner", reply), ("batch", water_reply), ("care_runner", care_reply)]:
-            ctx.enter_context(patch("agent."+name+".Bailian", return_value=Mock(complete=Mock(side_effect=fake))))
+        for module, fake in [(production, reply), (watering, water_reply), (care, care_reply)]:
+            ctx.enter_context(patch.object(module, "Bailian", return_value=Mock(complete=Mock(side_effect=fake))))
         ctx.enter_context(patch("agent.llm.bailian.project_key", side_effect=AssertionError("禁止访问真实模型")))
         ctx.enter_context(patch("time.sleep"))
         ctx.enter_context(patch("builtins.print"))

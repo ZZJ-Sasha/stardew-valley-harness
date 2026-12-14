@@ -4,7 +4,7 @@ from io import StringIO
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from agent.choices import offer
+from agent.runners.choices import offer
 from agent.tasks.watering import Task, parse_task, targets
 from game.farm import Farm
 from game.models import Observation
@@ -25,7 +25,7 @@ class ChoiceTests(TestCase):
 
     def choose(self, answer, *, tty=True, preview=False):
         self.log = Mock(spec=Recorder)
-        with patch("agent.choices.sys.stdin") as stdin, patch("builtins.input") as prompt, \
+        with patch("agent.runners.choices.sys.stdin") as stdin, patch("builtins.input") as prompt, \
                 redirect_stdout(StringIO()) as output:
             stdin.isatty.return_value = tty
             prompt.return_value = answer

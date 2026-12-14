@@ -23,7 +23,7 @@ class CommandTests(TestCase):
             return main.main()
 
     def test_preview_and_live_routes_are_distinct(self):
-        with patch("agent.batch.BatchRunner") as runner:
+        with patch("agent.runners.watering.BatchRunner") as runner:
             for command in ("plan", "agent"):
                 self.assertEqual(self.invoke(command, "浇两株"), 0)
                 runner.return_value.run.assert_called_with("浇两株", preview=command == "plan")
@@ -39,8 +39,8 @@ class CommandTests(TestCase):
 
     def test_production_does_not_fall_through_to_watering(self):
         from tests.test_farm_state import mixed_frame
-        with patch("main.StarDojoAdapter") as adapter, patch("agent.batch.BatchRunner") as water, \
-                patch("agent.care_runner.CareRunner") as care, patch("agent.production_runner.Bailian") as model:
+        with patch("main.StarDojoAdapter") as adapter, patch("agent.runners.watering.BatchRunner") as water, \
+                patch("agent.runners.care.CareRunner") as care, patch("agent.runners.production.Bailian") as model:
             adapter.return_value.observe.return_value = mixed_frame()
             for text in ("种五格防风草并浇水", "种五格白菜并浇水", "只清理下排的杂物"):
                 self.assertEqual(self.invoke("agent", text), 1)
@@ -54,7 +54,7 @@ class CommandTests(TestCase):
         from tests.test_production_runner import reply
         game = ProductionFarm()
         with patch("main.StarDojoAdapter", return_value=game), patch("time.sleep"), \
-                patch("agent.production_runner.Bailian") as model, patch("agent.batch.BatchRunner") as water:
+                patch("agent.runners.production.Bailian") as model, patch("agent.runners.watering.BatchRunner") as water:
             model.return_value.complete.side_effect = reply
             self.assertEqual(self.invoke("plan", "在B4种羽衣甘蓝"), 0)
             self.assertIsNone(game.land["B4"]["seed_id"])
@@ -70,7 +70,7 @@ class CommandTests(TestCase):
             water.assert_not_called()
 
     def test_farm_management_and_water_use_separate_paths(self):
-        with patch("agent.batch.BatchRunner") as water, patch("agent.care_runner.CareRunner") as care:
+        with patch("agent.runners.watering.BatchRunner") as water, patch("agent.runners.care.CareRunner") as care:
             self.assertEqual(self.invoke("plan", "成熟的收获，缺水的浇水"), 0)
             care.return_value.run.assert_called_once_with("成熟的收获，缺水的浇水", preview=True)
             water.assert_not_called()
@@ -79,7 +79,7 @@ class CommandTests(TestCase):
 
     def test_inspect_mixed_farm_without_a_key_or_action(self):
         from tests.test_farm_state import mixed_frame
-        with patch("main.StarDojoAdapter") as game, patch("agent.care_runner.Bailian") as model:
+        with patch("main.StarDojoAdapter") as game, patch("agent.runners.care.Bailian") as model:
             game.return_value.observe.return_value = mixed_frame()
             self.assertEqual(self.invoke("agent", "检查还有没有成熟的作物"), 0)
             model.assert_not_called()

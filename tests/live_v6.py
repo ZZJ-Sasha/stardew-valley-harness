@@ -208,8 +208,8 @@ def verify(directories: list[Path], case: Case, before: dict, after: dict, *, re
 
 def interrupt(game: StarDojoAdapter, case: Case, partial: bool) -> Path:
     """仅在真实采购并提交断点后中断，下次从新的 CLI 进程恢复。"""
-    from agent.journey import JourneyRunner
     from agent.memory.journey import JourneyMemory
+    from agent.runners.journey import JourneyRunner
 
     track = JourneyMemory.track
     log = Recorder(RUNS)

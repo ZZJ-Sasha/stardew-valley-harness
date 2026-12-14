@@ -94,7 +94,7 @@ class CareRunnerTests(TestCase):
         self.model.complete.side_effect = reply
 
     def command(self, text=TASK, *, preview=False):
-        from agent.care_runner import CareRunner
+        from agent.runners.care import CareRunner
 
         self.game.reset_mock()
         self.model.reset_mock()

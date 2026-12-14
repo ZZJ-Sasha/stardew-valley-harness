@@ -5,7 +5,6 @@ from contextlib import closing
 from dataclasses import asdict
 from time import monotonic
 
-from agent.batch import MAX_PLANS
 from agent.llm.bailian import Bailian, Response
 from agent.memory.production import Checkpoint, ProductionMemory
 from agent.planning.production import request, validate
@@ -17,7 +16,7 @@ from agent.preflight.production import (
     remaining,
     unavailable,
 )
-from agent.runner import finish
+from agent.runners.common import MAX_PLANS, finish
 from agent.skills.base import Unavailable
 from agent.skills.executor import SkillExecutor
 from game.adapter import AdapterError, StarDojoAdapter

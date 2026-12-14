@@ -92,11 +92,11 @@ def observe(adapter: StarDojoAdapter) -> None:
 def dispatch(text: str, adapter: StarDojoAdapter, log: Recorder, *, preview=False,
              authorize=None, choose=None) -> list:
     """调用方持有 game_lock。面板注入购买确认及后续任务选择，命令行保留原交互。"""
-    from agent.batch import BatchRunner
-    from agent.care_runner import CareRunner
-    from agent.choices import offer
     from agent.dispatch import resolve
-    from agent.production_runner import ProductionRunner
+    from agent.runners.care import CareRunner
+    from agent.runners.choices import offer
+    from agent.runners.production import ProductionRunner
+    from agent.runners.watering import BatchRunner
     from agent.tasks.care import CareTask
     from agent.tasks.journey import JourneyTask, handles
     from agent.tasks.production import ProductionTask
@@ -104,7 +104,7 @@ def dispatch(text: str, adapter: StarDojoAdapter, log: Recorder, *, preview=Fals
     raw = adapter.observe() if handles(text) else None
     task = resolve(text, raw, log.directory.parent)
     if isinstance(task, JourneyTask):
-        from agent.journey import JourneyRunner
+        from agent.runners.journey import JourneyRunner
         runner = JourneyRunner(adapter, None, log, authorize=authorize)
     elif isinstance(task, ProductionTask):
         runner = ProductionRunner(adapter, None, log)

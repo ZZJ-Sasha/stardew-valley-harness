@@ -10,7 +10,7 @@ from agent.memory.task import TaskMemory
 from agent.planning.farm_routes import route
 from agent.planning.watering import batch_request, read_strategy
 from agent.preflight.watering import analyze_watering, capacity
-from agent.runner import finish
+from agent.runners.common import MAX_PLANS, finish
 from agent.skills.executor import SkillExecutor
 from agent.tasks.watering import Task, parse_task, targets
 from game.adapter import AdapterError, StarDojoAdapter
@@ -20,8 +20,6 @@ from game.models import Observation
 from game.observation import inspect
 from runtime.errors import StopRun, Unreachable
 from runtime.recorder import Recorder
-
-MAX_PLANS = 3
 
 
 class BatchRunner:

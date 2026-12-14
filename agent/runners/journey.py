@@ -8,7 +8,7 @@ from agent.memory.production import Checkpoint
 from agent.planning.map_routes import route
 from agent.preflight.journey import Budget, JourneyAnalysis, analyze_journey, budget
 from agent.preflight.production import land_report, remaining, unavailable
-from agent.production_runner import ITEMS, ProductionRunner, describe
+from agent.runners.production import ITEMS, ProductionRunner, describe
 from agent.skills.navigation import Travel
 from agent.tasks.journey import JourneyTask
 from game.farm import Farm

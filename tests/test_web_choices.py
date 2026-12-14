@@ -8,6 +8,8 @@ from unittest.mock import Mock, patch
 
 from fastapi.testclient import TestClient
 
+from agent.runners import care as care_runner
+from agent.runners import watering
 from tests.test_batch import reply as water
 from tests.test_care_runner import MixedFarm
 from tests.test_care_runner import reply as care
@@ -20,8 +22,8 @@ class WebChoiceTests(TestCase):
         ctx = ExitStack()
         self.addCleanup(ctx.close)
         self.farm = farm
-        for name, reply in (("batch", water), ("care_runner", care)):
-            ctx.enter_context(patch(f"agent.{name}.Bailian", return_value=Mock(complete=Mock(side_effect=reply))))
+        for module, reply in ((watering, water), (care_runner, care)):
+            ctx.enter_context(patch.object(module, "Bailian", return_value=Mock(complete=Mock(side_effect=reply))))
         ctx.enter_context(patch("time.sleep"))
         ctx.enter_context(patch("builtins.print"))
         ctx.enter_context(patch("builtins.input", side_effect=AssertionError("面板不能读取终端")))

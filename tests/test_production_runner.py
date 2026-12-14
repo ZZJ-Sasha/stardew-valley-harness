@@ -5,7 +5,7 @@ from unittest import TestCase
 from unittest.mock import Mock, call, patch
 
 from agent.llm.bailian import Bailian, Response
-from agent.production_runner import ProductionRunner
+from agent.runners.production import ProductionRunner
 from game.adapter import RequestTimeout, StarDojoAdapter
 from runtime.errors import StopRun
 from runtime.recorder import Recorder
