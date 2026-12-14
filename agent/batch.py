@@ -57,6 +57,7 @@ class BatchRunner:
         print(f"[资源] 水量 {farm.state.water_left}，体力 {farm.state.stamina:g}")
 
     def _plan(self, text: str, task: Task, farm: Farm, names: list[str]) -> str:
+        self.log.check_stop()
         if self.calls >= MAX_PLANS:
             raise StopRun("已达 3 次规划上限。")
         request = batch_request(text, task, farm, self.done, names)
@@ -165,6 +166,7 @@ class BatchRunner:
 
     def _execute(self, task: Task, memory: TaskMemory, order: list[str], state: Observation) -> None:
         while order:
+            self.log.check_stop()
             if capacity(task, state, len(self.done)) < 1:
                 raise StopRun("实时水量或体力已达到保留值。")
             name = order.pop(0)

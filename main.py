@@ -4,6 +4,7 @@ import argparse
 import fcntl
 import sys
 from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
 
 from watering.adapter import AdapterError, StarDojoAdapter
@@ -95,15 +96,43 @@ def observe(adapter: StarDojoAdapter) -> None:
 
 
 @contextmanager
-def game_lock():
+def game_lock(root: Path | None = None):
     # 单株和批量任务共享同一个游戏实例，不能交错下发动作。
-    RUNS.mkdir(exist_ok=True)
-    with (RUNS / ".water-one.lock").open("a") as lock:
+    if root is None:
+        root = RUNS
+    root.mkdir(parents=True, exist_ok=True)
+    with (root / ".water-one.lock").open("a") as lock:
         try:
             fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise StopRun("已有农场任务运行中。") from None
         yield
+
+
+def dispatch(text: str, adapter: StarDojoAdapter, log: Recorder, *, preview=False,
+             authorize=None, choose=None) -> list:
+    """调用方持有 game_lock。面板注入购买确认及后续任务选择，命令行保留原交互。"""
+    from agent.batch import BatchRunner
+    from agent.care import CareTask
+    from agent.care_runner import CareRunner
+    from agent.choices import offer
+    from agent.dispatch import resolve
+    from agent.journey_plan import JourneyTask, handles
+    from agent.production import ProductionTask
+    from agent.production_runner import ProductionRunner
+
+    raw = adapter.observe() if handles(text) else None
+    task = resolve(text, raw, log.directory.parent)
+    if isinstance(task, JourneyTask):
+        from agent.journey import JourneyRunner
+        runner = JourneyRunner(adapter, None, log, authorize=authorize)
+    elif isinstance(task, ProductionTask):
+        runner = ProductionRunner(adapter, None, log)
+    elif isinstance(task, CareTask):
+        runner = CareRunner(adapter, None, log, choose=choose)
+    else:
+        runner = BatchRunner(adapter, None, log, offer=partial(offer, choose=choose))
+    return runner.run(text, preview=preview)
 
 
 def command_line():
@@ -138,37 +167,7 @@ def main() -> int:
                 if args.command == "water-one":
                     Harness(adapter, log).run()
                 else:
-                    # 只读检查和已湿提示无需初始化百炼客户端。
-                    from agent.batch import BatchRunner
-                    from agent.care import parse_care
-                    from agent.care_runner import CareRunner
-                    from agent.choices import offer
-                    from agent.journey_plan import handles
-                    from agent.production_memory import ProductionMemory
-                    from agent.production_plan import parse_production
-                    from agent.production_runner import ProductionRunner
-                    from agent.session import SessionMemory
-                    previous = None
-                    # 先区分行程与生产，避免“买种子”被旧版的“种”字规则拦截，店内续作也不读农田。
-                    raw = adapter.observe() if handles(args.task) else None
-                    if raw is not None and raw.get("SaveId") == JOURNEY_ID:
-                        from agent.journey import JourneyRunner
-                        JourneyRunner(adapter, None, log).run(args.task, preview=args.command == "plan")
-                        return 0
-                    production = parse_production(args.task)
-                    if args.task.strip() == "继续":
-                        if raw is None:
-                            raw = adapter.observe()
-                        production = ProductionMemory(RUNS).previous_text(raw)
-                        if not production:
-                            previous = SessionMemory(RUNS).latest(raw)
-                    if production:
-                        runner = ProductionRunner(adapter, None, log)
-                    elif parse_care(args.task) or (previous and previous.get("version") == 4):
-                        runner = CareRunner(adapter, None, log)
-                    else:
-                        runner = BatchRunner(adapter, None, log, offer=offer)
-                    runner.run(args.task, preview=args.command == "plan")
+                    dispatch(args.task, adapter, log, preview=args.command == "plan")
         return 0
     except KeyboardInterrupt:
         print("[停止] 已中断，不再发送指令。", file=sys.stderr)

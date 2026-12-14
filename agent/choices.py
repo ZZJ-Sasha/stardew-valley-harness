@@ -1,12 +1,39 @@
-"""指定区域已经浇完时，展示可选范围。只有现场明确选择才更换任务。"""
+"""浇水与采收的后续任务共用选择入口。只有明确选择才更换范围。"""
 
 import sys
 from dataclasses import replace
+from typing import Callable
 
 from watering.recorder import Recorder
 
 from .tasks import Task, targets
 from .world import Farm
+
+Chooser = Callable[[list[str]], int | None]
+
+
+def select(labels: list[str], log: Recorder, *, preview: bool, choose: Chooser | None) -> int | None:
+    """回调与返回值均用零起始下标。终端编号和已有回放仍从 1 开始。"""
+    choices = labels + ["结束任务"]
+    selected = None
+    if choose is not None:
+        if labels and not preview:
+            index = choose(labels.copy())
+            if type(index) is int and 0 <= index < len(labels):
+                selected = index + 1
+    else:
+        for i, label in enumerate(choices, 1):
+            print(f"{i}. {label}")
+        if labels and not preview and sys.stdin is not None and sys.stdin.isatty():
+            try:
+                answer = input("请选择编号，回车结束任务 > ").strip()
+            except EOFError:
+                answer = ""
+            selected = next((i for i in range(1, len(choices) + 1) if str(i) == answer), None)
+    log.record("options", choices=choices, selected=selected)
+    if selected is None or selected == len(choices):
+        return None
+    return selected - 1
 
 
 def _count(n: int) -> str:
@@ -51,7 +78,8 @@ def _options(task: Task, farm: Farm, satisfied: tuple[str, ...]) -> list[tuple[s
     return options
 
 
-def offer(task: Task, farm: Farm, log: Recorder, *, preview: bool = False) -> Task | None:
+def offer(task: Task, farm: Farm, log: Recorder, *, preview: bool = False,
+          choose: Chooser | None = None) -> Task | None:
     current = targets(task, farm)
     if current.dry or task.mode == "report":
         return None
@@ -64,22 +92,5 @@ def offer(task: Task, farm: Farm, log: Recorder, *, preview: bool = False) -> Ta
     options = _options(task, farm, current.satisfied)
     if task.maximum_water is not None or task.minimum_water or task.minimum_stamina > 1:
         print("[限制] 继续沿用原任务的水量和体力限制，达到限制即停。")
-    labels = [label for label, _ in options] + ["结束任务"]
-    for i, label in enumerate(labels, 1):
-        print(f"{i}. {label}")
-
-    # 管道、预览、EOF 及无效编号都不能隐式采用默认选项。
-    selected = None
-    if options and not preview and sys.stdin is not None and sys.stdin.isatty():
-        try:
-            answer = input("请选择编号，回车结束任务 > ").strip()
-        except EOFError:
-            answer = ""
-        for i in range(1, len(labels) + 1):
-            if answer == str(i):
-                selected = i
-                break
-    log.record("options", choices=labels, selected=selected)
-    if selected is None or selected == len(labels):
-        return None
-    return options[selected - 1][1]
+    selected = select([label for label, _ in options], log, preview=preview, choose=choose)
+    return options[selected][1] if selected is not None else None

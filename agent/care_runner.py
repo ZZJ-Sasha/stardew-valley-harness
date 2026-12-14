@@ -1,6 +1,5 @@
 """V4 以作物和技能为单位执行整批计划，逐步对照真实农场和背包。"""
 
-import sys
 from contextlib import closing
 from dataclasses import asdict, replace
 from time import monotonic
@@ -13,6 +12,7 @@ from watering.recorder import Recorder
 from .batch import MAX_PLANS
 from .care import CareTask, parse_care
 from .care_plan import Plan, request, validate
+from .choices import Chooser, select
 from .model import Bailian, Response
 from .replay import format_plan, format_skill, format_work
 from .runner import finish
@@ -24,8 +24,10 @@ LABEL = {GRAB: "手摘", SCYTHE: "镰刀采收", WATER: "浇水"}
 
 
 class CareRunner:
-    def __init__(self, adapter: StarDojoAdapter, model: Bailian | None, log: Recorder):
+    def __init__(self, adapter: StarDojoAdapter, model: Bailian | None, log: Recorder, *,
+                 choose: Chooser | None = None):
         self.adapter, self.model, self.log = adapter, model, log
+        self.choose = choose
         self.executor = SkillExecutor(adapter, log)
         self.session = SessionMemory(log.directory.parent)
 
@@ -63,6 +65,7 @@ class CareRunner:
         print(f"[跳过] {target} · {reason}")
 
     def plan(self, text: str, task: CareTask, farm: Farm) -> Plan:
+        self.log.check_stop()
         if self.calls >= MAX_PLANS:
             raise StopRun("已达到三次规划上限。")
         req = request(text, task, farm, self.pending, self.completed, self.skipped)
@@ -160,6 +163,7 @@ class CareRunner:
             if preview:
                 return "preview", "仅展示计划，没有发送动作。"
             for step in plan.steps:
+                self.log.check_stop()
                 skill, name = step["skill"], step["target"]
                 goal = current.goal(name, require_dry=skill == WATER)
                 try:
@@ -204,22 +208,12 @@ class CareRunner:
             options.append((CareTask("care", ids=tuple(groups[WATER])), "只给缺水幼苗浇水"))
         if len(options) > 1:
             options.append((CareTask("care"), "打理全部剩余作物"))
-        labels = [label for _, label in options] + ["结束任务"]
-        for i, label in enumerate(labels, 1):
-            print(f"{i}. {label}")
-        pick = None
-        if options and not preview and sys.stdin is not None and sys.stdin.isatty():
-            try:
-                selection = input("请选择编号，回车退出 > ").strip()
-                pick = next((i for i in range(1, len(labels)+1) if str(i) == selection), None)
-            except EOFError:
-                pass
-        self.log.record("options", choices=labels, selected=pick)
-        if not pick or pick > len(options):
+        pick = select([label for _, label in options], self.log, preview=preview, choose=self.choose)
+        if pick is None:
             return None
         if self.observe("after_choice")[1].state != farm.state:
             raise StopRun("等待选择时游戏发生变化。")
-        return options[pick-1]
+        return options[pick]
 
     def verify_batch(self, initial: Farm, final: Farm) -> None:
         expected = initial.state.crops.copy()
