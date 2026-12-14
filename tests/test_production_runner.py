@@ -164,6 +164,9 @@ class ProductionTests(TestCase):
             self.command("在B4种防风草")
         self.assertEqual(self.farm.bag[5]["Quantity"], 14)
         self.end("stopped")
+        with self.assertRaises(StopRun):
+            self.command("继续清理")
+        self.readonly()
         self.command("继续", True)
         self.readonly()
         done = self.command("继续")
@@ -178,7 +181,7 @@ class ProductionTests(TestCase):
         task = "种B5防风草"
         with self.assertRaises(RequestTimeout):
             self.command(task)
-        for text in ("继续", task):
+        for text in ("继续", task, "再种B5防风草", "在 B5 种羽衣甘蓝"):
             with self.assertRaisesRegex(StopRun, "未确认"):
                 self.command(text)
             self.readonly()
@@ -195,3 +198,15 @@ class ProductionTests(TestCase):
             self.command(AUTO)
         self.readonly()
         self.model.complete.assert_not_called()
+
+    def test_named_cells_recover_missing_tool_without_replacing_targets(self):
+        axe, self.farm.bag[0] = self.farm.bag[0], None
+        task = "在B2和B6种防风草"
+        self.command(task)
+        self.end("partial")
+        self.assertEqual(self.farm.land["B6"]["seed_id"], "472")
+        self.farm.bag[0] = axe
+        done = self.command(task)
+        self.model.complete.assert_not_called()
+        self.assertEqual({d["target"] for d in done}, {"B2"})
+        self.end("success")

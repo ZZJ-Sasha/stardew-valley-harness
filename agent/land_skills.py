@@ -246,7 +246,7 @@ class PlantSkill(AdjacentSkill):
             crop = after.details.get(goal.tile)
             if (new.seed_id != goal.seed or new.watered != old.watered or not new.tilled
                     or after.crops.get(goal.tile) != (goal.seed, old.watered)
-                    or not crop or crop.seed != goal.seed or crop.ready):
+                    or not crop or crop.seed != goal.seed or crop.ready or crop.phase != 0):
                 raise StopRun("播种后作物品种、生长状态或土壤干湿不符。")
         if new == old or current == prior or after.busy or after.drops_pending:
             return None

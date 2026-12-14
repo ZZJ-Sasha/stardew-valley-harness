@@ -1,33 +1,108 @@
-# 星露谷物语 V4 · 收获与浇水
+# 星露谷物语 V5 · 自主选地与种植
 
-对 **Agent V4** 说“成熟的收获，缺水的浇水”。千问规划一批任务，Python 检查每个技能和目标，角色在游戏中手摘防风草、用镰刀收获羽衣甘蓝，再给需要水的幼苗浇水。两种技能也可以按路线穿插执行。原有 **Agent Farming** 浇水实验和旧回放仍保留。
+在独立实验档 **Agent V5** 输入“帮我种五格防风草”。千问从 10 格可生产土地中选出 5 格并选择路线，角色按需清理、锄地、播种、浇水。每一步都用游戏回读核实。原来的 **Agent V4** 适合演示采收和浇水，**Agent Farming** 用于纯浇水。
 
 ## 在这台 Mac 上运行
 
-1. 如果已经打开带有一个 Mod 的实验游戏，直接进入下一步。否则先退出普通游戏，在 Finder 双击 [start-game.command](start-game.command)，或在项目目录运行 `./start-game.command`。启动窗口要保持打开。
-2. 在标题画面选 **LOAD → Agent V4**。要测试 V3 纯浇水时改选 **Agent Farming**。等画面亮起，角色出现在农舍门口后，保持菜单关闭。不要选自己的存档。
-3. 在另一个终端运行下面的命令。前两条检查环境和状态，`plan` 预览整批路线，`agent` 执行任务。运行期间请勿手动移动或切换物品。
+1. 已经打开新版实验游戏时，直接进入下一步。否则先退出普通游戏，在 Finder 双击 [start-game.command](start-game.command)，或在项目目录运行 `./start-game.command`，保留启动窗口。
+2. 在标题页选 **LOAD → Agent V5**，等角色出现在农舍门口。关闭菜单，不要选个人存档。
+3. 在另一个终端运行下面的命令。执行期间请勿手动移动或切换物品。
 
 ```bash
 cd "$HOME/百度网盘同步空间/workspace/stardew-valley"
 uv run python main.py doctor
 uv run python main.py agent "检查一下农场"
-uv run python main.py plan "成熟的收获，缺水的浇水"
-uv run python main.py agent "成熟的收获，缺水的浇水"
+uv run python main.py plan "帮我种五格防风草"
+uv run python main.py agent "帮我种五格防风草"
 ```
 
-终端会显示模型的策略建议、程序排定的路线、站位、验证结果、进度和费用。复制第一行记录路径末尾的运行编号，执行 `uv run python main.py replay 运行编号` 可以离线回看输入、输出和截图路径。
+`plan` 和 `agent` 独立规划，选地可能不同。要看完整四步，从原始起点单独运行下面这条命令。
 
-要重新演示，在游戏里直接返回标题再载入所选样例。请勿过夜，游戏会在过夜时写入存档。日常命令不会自动选档、保存或结束其他进程。正常返回的退出码为 0，遇到部分完成或选择未执行时请查看 `task_end.status`，拒绝或失败为 1，手动中断为 130。
+```bash
+uv run python main.py agent "把下排六格可用土地全部种上防风草"
+```
+
+终端会显示选地理由、逐格动作、资源消耗和调用费用。复制第一行记录路径末尾的运行编号，用 `uv run python main.py replay 运行编号` 离线回看模型输入、输出和截图路径。
+
+要重演，从游戏内返回标题再载入实验档。**请勿过夜**，游戏会在过夜时写入存档。日常命令不会自动选档、保存或结束其他进程。正常返回的退出码为 0，部分完成或放弃选择请查看 `task_end.status`，拒绝或失败为 1，手动中断为 130。
 
 | 命令 | 用途 |
 | --- | --- |
-| `doctor` | 检查 SMAPI、插件、样例文件并请求真实观察。标题页有响应时会提示载入。 |
-| `observe` | 读取位置、工具、作物和采收分类，记录一次观察。 |
-| `water-one` | 原有规则模式，固定浇 A6，不调用模型。 |
-| `plan "任务"` | 预览路线和预计消耗，不发送角色动作、不改任务记忆。目标已湿时只展示选项。 |
-| `agent "任务"` | 执行采收、综合管理、浇水或只读盘点。只读盘点不调用百炼。 |
-| `replay 运行编号` | 只读本地记录，支持 V1 至 V4，无需游戏和 API Key。 |
+| `doctor` | 检查本机文件、插件和真实连接。标题页有响应时提示载入。 |
+| `observe` | 读取位置、背包、作物与土地，记录观察和截图。 |
+| `water-one` | 保留原有规则模式，固定浇 A6，不调用模型。 |
+| `plan "任务"` | 预览目标、路线和消耗，不操作角色、不修改进度。 |
+| `agent "任务"` | 执行种植、整地、采收或浇水。只读检查不调用模型。 |
+| `replay 运行编号` | 回放 V1 至 V5 记录，无需游戏和 API Key。 |
+
+## V5 农业生产
+
+| 初始地块 | 游戏状态 | 完整种植时的步骤 |
+| --- | --- | --- |
+| B1 | 杂草 | 镰刀清草 → 锄地 → 播种 → 浇水 |
+| B2 | 树枝 | 斧头清树枝 → 锄地 → 播种 → 浇水 |
+| B3 | 小石块 | 十字镐清石块 → 锄地 → 播种 → 浇水 |
+| B4、A2、A3 | 裸地 | 锄地 → 播种 → 浇水 |
+| B5、A4、A5 | 已锄干地 | 播种 → 浇水 |
+| B6 | 已锄湿地 | 播种，保持湿润 |
+| A1、A6 至 A9、B7 | 已有作物 | 新种植任务不会动这些作物 |
+
+每种种子最初有 15 颗，每条命令种一个品种。限定第一年春季第 2 天、单人、晴天、Farm 两排实验田。成树、树桩、未知障碍物和枯株都不清除。仅在明确要求生产时开地，“打理农场”继续执行原有采收和浇水。
+
+| 中文指令 | 作用 |
+| --- | --- |
+| 在上排种三格羽衣甘蓝 | 限定 A 排，种子 ID 477 |
+| 在 B2 和 B4 种防风草 | 只允许指定两格，种子 ID 472 |
+| 种五格防风草，尽量节省体力 | 要求模型优先节省体力 |
+| 种三格防风草，尽量少走路 | 模型选地后使用就近路线，不保证全局最短 |
+| 只清理下排的杂物 | 只清 B1、B2、B3 的小杂物 |
+| 把已经清理好的土地锄好 | 只锄当前可锄的裸地 |
+| 只在已锄好的土地播种防风草 | 只播种，保持原来的干湿状态。单说“只播种”默认防风草 |
+| 检查还有哪些土地没有种完 | 显示本局最近一批的完成格数和逐格剩余动作 |
+| 继续 | 核对最近一批生产进度，只做剩余步骤 |
+| 再种两格防风草 | 从现有可用地中新增两格。“再种两格”沿用上次核实的品种 |
+
+### 如何保证只操作选中的地块
+
+1. [实验插件](plugin/Production.cs) 在游戏主线程读取 16 格土地、障碍 ID、种子和工具，并给每次读档生成独立标记。Python [交叉检查地表和作物](watering/evaluator.py)，缺格、重复、种子或干湿矛盾时拒绝执行。
+2. [生产任务](agent/production.py) 计算每格所需步骤和可完成格数。实测当前样例中清草、播种各耗 0 体力，斧头、十字镐、锄头和浇水每次耗 2 体力，至少留 1 点。先保证一整格的预算，再动手。
+3. [模型规划](agent/production_plan.py) 向百炼发送候选格、资源、步骤和距离，校验返回的数量、范围、偏好与整批消耗。模型只返回地块、策略、路线和理由。正常一次调用，明确不可达时可重排尚未处理的已选地块，上限三次。
+4. [生产调度](agent/production_runner.py) 逐格调用[技能执行器](agent/skills.py)。[整地和播种](agent/land_skills.py) 等待动作、掉落和拾取稳定。播种后要同时看到目标格新苗、正确品种、种子总数减一。浇水要求目标由干变湿、水量减一。其他地块保持原状。
+5. [进度记录](agent/production_memory.py) 在 `runs/session.sqlite3` 的独立表保留本次读档的逐步记录。发动作前写入待确认状态，验证后才推进。重复最近的普通种植指令会核对原批次，已完成则零调用、零动作。显式“再种”会申请新地。查询和预览不更新生产记录。
+
+资源不足时显示缺口并返回 `partial`。已点名的合法地块缺工具时仍保留在进度中，自动选地只续作已锁定目标。回到标题重载会产生新会话，旧记录仍可回放。载入其他存档、时钟回退、作物或种子库存冲突时拒绝续作。通信超时或进程在动作中途退出时，先只读检查，再从标题重载实验档，不会自动重发未确认的操作。
+
+## V5 本机验收（2026-12-14）
+
+在同一个实验窗口从标题独立读档。执行前通过[单格校准](runs/20261214-123106-qdyovx8j/events.jsonl)核对原生工具扣费、掉落和两种种子。本机 [验收脚本](tests/live_v5.py) 按初始坐标、插件原始帧、实际发包、非目标格、种子、水量和体力独立判分，每轮完成后立即输入原指令复查。
+
+| 测试 | 新种地块 | 耗时 | 首次调用 | 重复任务 |
+| --- | --- | ---: | ---: | --- |
+| [下排 1](runs/20261214-123142-lg59ntgs/events.jsonl) | B1 至 B6 | 21.417 秒 | 1 | [零动作](runs/20261214-123204-injya5ed/events.jsonl) |
+| [下排 2](runs/20261214-123210-40i6c1ir/events.jsonl) | B1 至 B6 | 21.753 秒 | 1 | [零动作](runs/20261214-123232-zqva22ug/events.jsonl) |
+| [下排 3](runs/20261214-123238-ob8xejnk/events.jsonl) | B1 至 B6 | 22.422 秒 | 1 | [零动作](runs/20261214-123301-0hr4jd7u/events.jsonl) |
+| [自主 1](runs/20261214-123307-vj8lq0by/events.jsonl) | A4、A5、B4、B5、B6 | 12.183 秒 | 1 | [零动作](runs/20261214-123319-oagg20lk/events.jsonl) |
+| [自主 2](runs/20261214-123325-88ufbzko/events.jsonl) | A4、A5、B4、B5、B6 | 12.169 秒 | 1 | [零动作](runs/20261214-123338-jgwwoiic/events.jsonl) |
+| [自主 3](runs/20261214-123344-wy06mudu/events.jsonl) | A3、A4、A5、B5、B6 | 12.528 秒 | 1 | [零动作](runs/20261214-123357-5xgi9ux4/events.jsonl) |
+
+下排每轮完成 18 个生产动作，清理 3 格、锄地 4 格、播种 6 格、浇水 5 格。防风草种子 15 → 9，水 40 → 35，体力 270 → 248。自主选地每轮播种 5 格、浇水 4 格，体力 270 → 260。六轮重复任务均为零调用、零动作。
+
+[开始画面](runs/20261214-123142-lg59ntgs/0001.png) · [清理石块后](runs/20261214-123142-lg59ntgs/0053.png) · [锄地后](runs/20261214-123142-lg59ntgs/0060.png) · [播种后](runs/20261214-123142-lg59ntgs/0065.png) · [下排完成](runs/20261214-123142-lg59ntgs/0129.png)
+
+另一次先在上排[种三格羽衣甘蓝](runs/20261214-123403-_7lkmyhr/events.jsonl)，再[追加两格防风草](runs/20261214-123413-ikyt90jn/events.jsonl)。两种种子分别剩 12 和 13 颗。以上七局共 14 条命令、8 次百炼调用、694 张截图，命令内耗时合计 119.265 秒，估算费用 0.0015712 元。
+
+另用一局在 [B4 播种并提交进度后中断](runs/20261214-123436-s6dmr4h6/events.jsonl)，[继续执行](runs/20261214-123440-_vtjtl9o/events.jsonl)只浇水一次。种子保持 14 颗，水 40 → 39，续作没有调用模型。这个测试在已验证的步骤边界主动中断，回执丢失、突然断连和损坏记录另由离线模拟覆盖。
+
+同一窗口还通过了 [V4 三轮采收和浇水回归](runs/20261214-123447-_ldwoa3t/events.jsonl)与 [V3 六步连续浇水回归](runs/20261214-123628-q3euj7cs/events.jsonl)。最后重新载入 V5，[农场检查](runs/20261214-123649-q5d39ny3/events.jsonl)和[五格预览](runs/20261214-123649-tdmhrsdr/events.jsonl)均未发送角色动作，游戏状态和进度数据库文件未变。本次 V5 验收、断点试验、V4/V3 回归和最后预览共调用百炼 17 次，估算 0.0048232 元。保留了全部 30 条命令的本地回放。
+
+运行记录、截图和 SQLite 均不提交到 Git。前两条命令可离线运行。最后两条会调用百炼、加载实验档并实际操作角色，开始前需要让实验游戏停留在标题画面，成功后返回标题，不保存。
+
+```bash
+uv run python main.py replay 20261214-123142-lg59ntgs
+uv run python -m unittest discover -v
+uv run python -m tests.live_v5
+uv run python -m tests.live_v5 --case resume
+```
 
 ## V4 混合样例
 
@@ -95,7 +170,7 @@ uv run python -m tests.live_v3
 
 模型使用 [百炼 Qwen3.7-Flash](https://help.aliyun.com/zh/model-studio/qwen3-7-flash)。`plan` 和 `agent` 仅读取根目录 `.env` 的 `ALIYUN_API_KEY`，使用北京地域 OpenAI 兼容接口。保持文件仅本人可读写。Git 忽略 `.env` 和运行记录，网盘同步设置独立于 Git，请自行控制同步目录的访问权限。
 
-发给百炼的是中文任务、两排作物、坐标、工具状态、体力、水量、产物和背包空间摘要及本轮进度。密钥只用于 API 鉴权。截图、存档内容文件及角色身份字段不进入提示词。不要把私人信息写进任务，任务文本会随请求一起保存在本地。
+发给百炼的是中文任务、两排作物或生产候选地块、障碍物、操作步骤、坐标、工具状态、体力、水量、产物和背包空间摘要及本轮进度。密钥只用于 API 鉴权。截图、存档内容文件及角色身份字段不进入提示词。不要把私人信息写进任务，任务文本会随请求一起保存在本地。
 
 ## V3 纯浇水兼容模式
 
@@ -136,7 +211,7 @@ uv run python -m tests.live_v3
 
 “再浇三株”按上一批的范围和方向，从干株中取下一批。“继续”还会沿用上一次数量。上排浇完会提示是否换排。未找到可靠的上下文时，请明确说“从上排右边再浇三株”。点名、中间和隔株任务无法推断下一批的范围，需要重新指定行和数量。
 
-本版本仅在两个实验档第一年春季第 2 天的单人农场工作。支持列出的中文表达及常见变体，数字请带单位。规则不清时请先查看 `plan`。不支持购买、跨地图、自动给水壶补水、睡觉或跨天。
+当前仅在三个实验档第一年春季第 2 天的单人农场工作。支持列出的中文表达及常见变体，数字请带单位。规则不清时请先查看 `plan`。不支持购买、跨地图、自动给水壶补水、睡觉或跨天。
 
 ### 从哪里看懂一次决策
 
@@ -225,15 +300,17 @@ Steam 版 1.6.15，SMAPI 4.5.2，Apple Silicon，Python 3.10.22。以下记录�
 
 ## 安装位置与重建
 
-V4 在本机已经部署。原 V2 插件及官方样例备份在 `~/Library/Application Support/StardewHarness/backups/before-v4.4XNrCpHh/`。V4 只允许 `Agent Farming`（396780002）和 `Agent V4`（496780004）两个实验角色。V4 样例目录为 `~/.config/StardewValley/Saves/AgentV4_496780004/`。
+V5 使用独立实验插件目录。原 V4 插件和两份实验样例备份在 `~/Library/Application Support/StardewHarness/backups/before-v5.kSGhlc3F/`。V5 新增 `Agent V5`（596780005），新生产动作仅在这个档启用。
 
-[准备脚本](plugin/prepare_sample.py) 按固定官方文件哈希校验输入，在离线副本设置生长阶段、干湿布局和空格。脚本不参与运行时执行。默认在临时目录生成样例，指定 `--output-root "$HOME/.config/StardewValley/Saves"` 时才安装。已存在目标角色或 ID 时拒绝覆盖。
+原 V2 插件及官方样例备份在 `~/Library/Application Support/StardewHarness/backups/before-v4.4XNrCpHh/`。V4 只允许 `Agent Farming`（396780002）和 `Agent V4`（496780004）两个实验角色。V4 样例目录为 `~/.config/StardewValley/Saves/AgentV4_496780004/`。
+
+[准备脚本](plugin/prepare_sample.py) 按固定官方文件哈希校验输入，在离线副本设置生长阶段、干湿布局和空格。脚本不参与运行时执行。默认生成 V4，执行 `uv run python plugin/prepare_sample.py --version 5` 在临时目录生成 V5，指定 `--output-root "$HOME/.config/StardewValley/Saves"` 时才安装。已存在目标角色或 ID 时拒绝覆盖。
 
 - SMAPI 通过 [官方 4.5.2 安装器](https://github.com/Pathoschild/SMAPI/releases/tag/4.5.2) 安装。Steam 日常启动仍走 SMAPI 默认目录，只加载它自带的 Console Commands 和 Save Backup。原版启动脚本在游戏目录的 `StardewValley-original`。
 - [实验启动器](start-game.command) 用 `--mods-path` 单独加载 `~/Library/Application Support/StardewHarness/Mods/StardojoMod/`。本地接口仅监听回环地址。读档过渡、移动及使用工具期间临时允许后台推进，结束后恢复失焦暂停设置。
 - 样例位于 `~/.config/StardewValley/Saves/StarDojo_396780002/`。首次安装时存档、启动偏好和原版启动脚本备份在 `~/Library/Application Support/StardewHarness/backups/pre-smapi-20261214.rlAFd2BV/`。
 - V2 部署前的插件副本在 `~/Library/Application Support/StardewHarness/backups/watering-v1.wOAM6rAv/`。V1 的 `use` 仍只操作 A6，V2 用带目标坐标和种子 ID 的 `water_crop`。插件按实际画面尺寸抓取当前帧，失败时不沿用旧图。
-- Nexus 下载未成功，使用 [StarDojo e251401](https://github.com/StarDojo2025/stardojo/tree/e251401cf1e84ba07cbfa08283a7aba52290e578) 加[本地补丁](plugin/water-one.patch)编译。上游缺少 `testUtils.TestUtils`，实验构建禁用了依赖它的调试、购买和部分菜单功能，保留浇水所需接口，额外核验存档 ID、单人状态、菜单、忙碌状态和浇水目标。直接换用普通版插件会缺少必需字段。
+- Nexus 下载未成功，使用 [StarDojo e251401](https://github.com/StarDojo2025/stardojo/tree/e251401cf1e84ba07cbfa08283a7aba52290e578) 加[本地补丁](plugin/water-one.patch)编译。上游缺少 `testUtils.TestUtils`，实验构建禁用了依赖它的调试、购买和部分菜单功能，启用实验所需的受限农场操作，额外核验存档 ID、单人状态、菜单、忙碌状态和操作目标。直接换用普通版插件会缺少必需字段。
 - 重建需 .NET SDK 8 和已安装的 SMAPI。运行 `./plugin/build.sh`，或向它传入上游固定版本的源码 tar.gz。脚本检查哈希、应用补丁并在临时目录构建，不部署。关闭游戏后可将输出的 `StardojoMod` 整个目录放入上述实验插件目录。不要复制到默认 `Mods`。本机已完成部署，正常运行无需 SDK。
 
 如果连接失败，检查 `~/.config/StardewValley/ErrorLogs/SMAPI-latest.txt` 中是否出现 `StardojoMod`。若提示端口冲突，先确认是否已有实验窗口。程序不会关闭占用端口的进程。

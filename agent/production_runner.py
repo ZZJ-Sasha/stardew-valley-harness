@@ -21,6 +21,11 @@ from .world import Farm
 
 LABELS = {"clear_weeds": "清杂草", "clear_twig": "清树枝", "clear_stone": "清石块",
           "till_soil": "锄地", PLANT: "播种", WATER: "浇水"}
+ITEMS = {"472": "防风草种子", "477": "羽衣甘蓝种子", "388": "木材", "390": "石头",
+         "771": "纤维", "770": "混合种子"}
+STRATEGIES = {"save_energy": "节省体力", "short_walk": "少走路", "balanced": "兼顾距离和体力"}
+ROUTES = {"nearest_first": "就近", "snake": "蛇形", "left_to_right": "从左往右",
+          "right_to_left": "从右往左"}
 
 
 def land_report(farm: Farm) -> str:
@@ -83,7 +88,7 @@ class ProductionRunner:
         plan = validate(response, task, farm, jobs, count)
         selected = {name: jobs[name] for name in plan.targets}
         steps = [s for chain in selected.values() for s in chain]
-        self.report("production_plan", f"[策略] {plan.strategy} · {plan.route} · {plan.reason}\n"
+        self.report("production_plan", f"[策略] {STRATEGIES[plan.strategy]} · {ROUTES[plan.route]} · {plan.reason}\n"
                     + describe(selected) + f"\n[预计] 种子 {steps.count(PLANT)} 颗 · 水 {steps.count(WATER)} 份"
                     + f" · 体力 {cost(steps)} 点", **asdict(plan), steps=selected)
         return selected
@@ -120,18 +125,24 @@ class ProductionRunner:
         if task.mode == "survey":
             self.survey_progress(raw)
             return "success", "已检查土地，未操作游戏。"
-        previous = self.memory.previous_text(raw)
+        previous = self.memory.previous_text(raw, require_confirmed=True)
         if task.mode == "resume" or (not task.extra and previous and parse_production(previous) == task):
             cp = self.memory.latest(raw)
             if cp is None:
                 raise StopRun("本次读档没有可核实的生产任务，请重新指定任务。")
+            if task.mode == "resume" and text.strip() != "继续":
+                requested = "".join(text.split()).rstrip("。！!")
+                if requested not in {"grow": ("继续种植", "继续未完成的种植"),
+                                     "plant": ("继续播种",), "clear": ("继续清理",),
+                                     "till": ("继续整地", "继续锄地")}[cp.task.mode]:
+                    raise StopRun("续作指令与原批次的生产任务不一致。")
             self.cp = cp
             todo = remaining(cp)
             self.report("production_resume", f"[上批] {cp.run_id} · 锁定 {' '.join(cp.steps)}"
                         + ("\n" + describe(todo) if todo else ""), source=cp.run_id, remaining=todo)
             if not todo:
                 if len(cp.steps) < cp.expected:
-                    return "partial", f"原批次完成 {len(cp.steps)}/{cp.expected} 格，未扩大范围。"
+                    return "partial", f"原批次完成 {len(cp.steps)}/{cp.expected} 格，其他地块请另行指定。"
                 return "success", f"原批次 {cp.expected} 格均已核实，无需操作。"
             if preview:
                 return "preview", "仅展示上批剩余步骤，没有发送动作。"
@@ -149,9 +160,15 @@ class ProductionRunner:
         if not count:
             return ("partial", "没有足够的可用土地或资源。") if expected else ("success", "没有待办。")
         selected = self.plan(text, task, farm, jobs, count)
+        # 点名或整片任务的范围已经确定。当前缺工具的目标仍保留在原批次，之后可按原地块续作。
+        if count < len(jobs) <= expected:
+            selected.update({n: steps for n, steps in jobs.items() if n not in selected})
         self.cp = Checkpoint(text, task, selected, {n: [] for n in selected}, self.log.directory.name, expected)
         if preview:
             return "preview", "仅展示计划，没有发送动作。"
+        raw, current = self.observe("production_locked")
+        if current.state != farm.state:
+            raise StopRun("模型规划期间农场已改变，未开始生产。")
         self.memory.save(raw, self.cp)
         return self.execute(raw, farm)
 
@@ -219,8 +236,9 @@ class ProductionRunner:
                 self.memory.save(raw, cp)
                 done = dict(target=name, skill=skill, result="success", inventory_delta=result.inventory_delta)
                 self.completed.append(done)
-                self.report("production_step", f"[验证] {name} · {LABELS[skill]} · 体力 {state.stamina:g}"
-                            + (f" · 背包变化 {result.inventory_delta}" if result.inventory_delta else ""), **done)
+                delta = "".join(f" · {ITEMS.get(k, k)} {v:+d}" for k, v in result.inventory_delta.items())
+                self.report("production_step", f"[验证] {name} · {LABELS[skill]} · 体力 {state.stamina:g}{delta}",
+                            **done)
             print(f"[进度] 已完成 {len(cp.steps) - len(remaining(cp))}/{cp.expected} 格")
 
         _, final = self.observe("production_end")
@@ -229,11 +247,14 @@ class ProductionRunner:
         self.verify(initial.state, state)
         resolved = len(cp.steps) - len(remaining(cp))
         stats = Counter(d["skill"] for d in self.completed)
+        seeds, final_seeds = initial.state.seeds(), state.seeds()
+        changes = " · ".join(f"{ITEMS[k]} {qty} → {final_seeds[k]}" for k, qty in seeds.items())
         self.report("production_report", "[生产报告] " + " · ".join(
             f"{label} {stats[skill]} 格" for skill, label in LABELS.items())
-            + f"\n[资源] 种子 {initial.state.seeds()} → {state.seeds()}"
+            + f"\n[资源] {changes}"
             + f" · 水 {initial.state.water_left} → {state.water_left}"
-            + f" · 体力 {initial.state.stamina:g} → {state.stamina:g}", counts=stats)
+            + f" · 体力 {initial.state.stamina:g} → {state.stamina:g}", counts=stats,
+            seeds_before=seeds, seeds_after=final_seeds, resolved=resolved, expected=cp.expected)
         return ("success" if resolved == cp.expected else "partial",
                 f"生产完成 {resolved}/{cp.expected} 格，未完成 {cp.expected-resolved} 格。")
 

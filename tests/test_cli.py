@@ -35,6 +35,38 @@ class CommandTests(TestCase):
             game.assert_not_called()
             model.assert_not_called()
 
+    def test_production_does_not_fall_through_to_watering(self):
+        from tests.test_farm_state import mixed_frame
+        with patch("main.StarDojoAdapter") as adapter, patch("agent.batch.BatchRunner") as water, \
+                patch("agent.care_runner.CareRunner") as care, patch("agent.production_runner.Bailian") as model:
+            adapter.return_value.observe.return_value = mixed_frame()
+            for text in ("种五格防风草并浇水", "种五格白菜并浇水", "只清理下排的杂物"):
+                self.assertEqual(self.invoke("agent", text), 1)
+            model.assert_not_called()
+            water.assert_not_called()
+            care.assert_not_called()
+            self.assertTrue(all(c[0] == "observe" for c in adapter.return_value.method_calls))
+
+    def test_v5_cli_plan_survey_resume_and_extra(self):
+        from tests.test_land_skills import ProductionFarm
+        from tests.test_production_runner import reply
+        game = ProductionFarm()
+        with patch("main.StarDojoAdapter", return_value=game), patch("time.sleep"), \
+                patch("agent.production_runner.Bailian") as model, patch("agent.batch.BatchRunner") as water:
+            model.return_value.complete.side_effect = reply
+            self.assertEqual(self.invoke("plan", "在B4种羽衣甘蓝"), 0)
+            self.assertIsNone(game.land["B4"]["seed_id"])
+            self.assertEqual(self.invoke("agent", "在B4种羽衣甘蓝"), 0)
+            self.assertTrue(game.land["B4"]["watered"])
+            self.assertEqual(game.bag[6]["Quantity"], 14)
+            for text in ("检查一下农场", "检查还有哪些没种完", "继续", "在 B4 种羽衣甘蓝"):
+                self.assertEqual(self.invoke("agent", text), 0)
+            self.assertEqual(model.return_value.complete.call_count, 2)
+            self.assertEqual(self.invoke("agent", "再种一格"), 0)
+            self.assertEqual(game.bag[6]["Quantity"], 13)
+            self.assertEqual(game.bag[5]["Quantity"], 15)
+            water.assert_not_called()
+
     def test_farm_management_and_water_use_separate_paths(self):
         with patch("agent.batch.BatchRunner") as water, patch("agent.care_runner.CareRunner") as care:
             self.assertEqual(self.invoke("plan", "成熟的收获，缺水的浇水"), 0)

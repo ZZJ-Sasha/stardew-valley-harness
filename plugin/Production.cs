@@ -31,7 +31,8 @@ internal static class Production
         {
             if (!t.tillable || tool is not Hoe || tool.UpgradeLevel != 0 || player.Stamina < 3)
                 return false;
-            tool.DoFunction(map, x * 64 + 32, y * 64 + 32, 0, player);
+            // 通过原生工具动画结算体力。直接调用 DoFunction(power: 0) 会少扣体力。
+            Game1.pressUseToolButton();
             return true;
         }
         if (parts[0] == "plant_seed")
@@ -57,7 +58,7 @@ internal static class Production
         if (tool.UpgradeLevel != 0 || !(t.obstacle == "twig" && tool is Axe
                                       || t.obstacle == "stone" && tool is Pickaxe))
             return false;
-        tool.DoFunction(map, x * 64 + 32, y * 64 + 32, 0, player);
+        Game1.pressUseToolButton();
         return true;
     }
 

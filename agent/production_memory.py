@@ -57,7 +57,7 @@ def _check_progress(state: Observation, cp: Checkpoint) -> None:
         tile = state.land[name]
         if PLANT in done:
             crop = state.details.get(tile.position)
-            if (not crop or crop.ready or crop.seed != task.seed
+            if (not crop or crop.ready or crop.phase != 0 or crop.seed != task.seed
                     or task.mode == "grow" and tile.watered != (WATER not in chain or WATER in done)):
                 raise ValueError
         elif (jobs.get(name, []) != chain[len(done):]
@@ -125,12 +125,14 @@ class ProductionMemory:
             return db.execute("SELECT task, status, clock, context, signature FROM production_v5 "
                               "WHERE load_id=? ORDER BY id DESC LIMIT 1", (state.load_id,)).fetchone()
 
-    def previous_text(self, raw: dict) -> str | None:
+    def previous_text(self, raw: dict, *, require_confirmed: bool = False) -> str | None:
         """只用于区分新任务和重跑。不能根据这段文字直接恢复执行。"""
         try:
             row = self._last(inspect(raw))
             if not row:
                 return None
+            if require_confirmed and row[1] not in ("partial", "success"):
+                raise StopRun("上次生产动作结果未确认，禁止重发。请检查现场并重新载入实验档。")
             text = row[0]
             if not isinstance(text, str) or not text.strip() or len(text) > 200 or not text.isprintable():
                 raise ValueError

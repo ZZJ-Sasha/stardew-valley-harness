@@ -40,10 +40,11 @@ class CareRunner:
     def survey(self, farm: Farm) -> None:
         groups, state = farm.survey(), farm.state
         slots = state.bag.count(None)
+        empty_label = "无作物" if state.v5 else "空地"
         self.log.record("farm_survey", groups=groups, water_left=state.water_left, stamina=state.stamina,
                         free_slots=slots, scythe=state.scythe_slot() is not None, products=state.products())
         print(f"[农场] 16 格 · 成熟 {len(groups[GRAB])+len(groups[SCYTHE])} · 待浇 {len(groups[WATER])}"
-              f" · 生长正常 {len(groups['healthy'])} · 空地 {len(groups['empty'])} · 枯死 {len(groups['dead'])}")
+              f" · 生长正常 {len(groups['healthy'])} · {empty_label} {len(groups['empty'])} · 枯死 {len(groups['dead'])}")
         for name, label in LABEL.items():
             print(f"[{label}] {' '.join(groups[name]) or '无'}")
         water = "未携带水壶" if state.water_left == -1 else f"水 {state.water_left}"
