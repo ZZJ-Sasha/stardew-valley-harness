@@ -9,7 +9,7 @@ namespace ActionSpace.actions;
 internal static class Production
 {
     internal const string Save = "AgentV5_596780005";
-    internal static bool Active => Game1.uniqueIDForThisGame == 596780005 && Game1.player?.Name == "Agent V5";
+    internal static bool Active => Journey.Active || (Game1.uniqueIDForThisGame == 596780005 && Game1.player?.Name == "Agent V5");
     internal static string LoadId { get; set; } = "";
 
     internal static bool TryPerform(string[] parts)

@@ -30,7 +30,7 @@ tar -xzf "$archive" -C "$work/src" --strip-components 1 \
 cd "$work/src"
 git apply --check "$base/water-one.patch"
 git apply "$base/water-one.patch"
-cp "$base/Production.cs" StardojoMod/actions/Production.cs
+cp "$base/Production.cs" "$base/Journey.cs" StardojoMod/actions/
 dotnet build StardojoMod/StardojoMod.csproj -c Release --disable-build-servers -p:UseSharedCompilation=false \
     -p:EnableModDeploy=false -p:EnableModZip=false -p:GamePath="$game"
 out=StardojoMod/bin/Release/net6.0/net6.0

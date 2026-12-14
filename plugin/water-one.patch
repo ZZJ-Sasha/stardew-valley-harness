@@ -1,5 +1,5 @@
 diff --git a/StardojoMod/ModEntry.cs b/StardojoMod/ModEntry.cs
-index c4cafc2..ef66191 100644
+index c4cafc2..c165770 100644
 --- a/StardojoMod/ModEntry.cs
 +++ b/StardojoMod/ModEntry.cs
 @@ -13,7 +13,9 @@ using StardewValley.Tools;
@@ -30,7 +30,7 @@ index c4cafc2..ef66191 100644
  
              drawMethod = helper.Reflection.GetMethod(Game1.game1, "Draw", false);
  
-@@ -85,13 +85,22 @@ namespace observeSpaceTest
+@@ -85,13 +85,23 @@ namespace observeSpaceTest
  
              Task.Run(() => StartServer(port));
  
@@ -44,6 +44,7 @@ index c4cafc2..ef66191 100644
 +            {
 +                ExperimentFarm.RequestedSave = null;
 +                Production.LoadId = "";
++                Journey.Reset();
 +                RestoreFocusSetting();
 +            };
 +            helper.Events.GameLoop.Saving += (_, _) => RestoreFocusSetting();
@@ -54,7 +55,7 @@ index c4cafc2..ef66191 100644
              helper.Events.Input.ButtonPressed += this.OnButtonPressed;
              helper.ConsoleCommands.Add("give_tool_1", "give the player a tool", giveTool);
              helper.ConsoleCommands.Add("tp_1", "teleport the player", tpPlayer);
-@@ -127,7 +136,7 @@ namespace observeSpaceTest
+@@ -127,7 +137,7 @@ namespace observeSpaceTest
              helper.ConsoleCommands.Add("energy_1", "choose in a dialogue", energy);
  
  
@@ -63,7 +64,7 @@ index c4cafc2..ef66191 100644
          }
  
          private void energy(string command, string[] args)
-@@ -209,17 +218,7 @@ namespace observeSpaceTest
+@@ -209,17 +219,7 @@ namespace observeSpaceTest
                      Monitor.Log($"Received: {data}", LogLevel.Debug);
                      LogToFile($"Received: {data}");
  
@@ -82,7 +83,7 @@ index c4cafc2..ef66191 100644
                      object? returnValue = await HandleMessage(data);
                      if (returnValue is Byte[] returnedBytes)
                      {
-@@ -319,23 +318,79 @@ namespace observeSpaceTest
+@@ -319,23 +319,87 @@ namespace observeSpaceTest
              LogToFile($"Doing something on the main thread... message：{message}");
              object? res = null;
              var parts = message.Split('%');
@@ -91,29 +92,37 @@ index c4cafc2..ef66191 100644
 -            string[]? args = null;
 -            if (parts.Length > 1)
 +            string methodName = parts[0];
++            if (methodName is "travel" or "shop_open" or "shop_close" or "buy_seed" or "wait_open")
+             {
+-                args = parts.Skip(1).ToArray();
++                if (!Journey.Command(parts, Monitor))
++                    return "blocked";
++                AllowBackgroundTicks(5000);
++                return "Message received";
+             }
+-            var method = typeof(ActionsAPI).GetMethod(methodName);
+-            if (method == null)
 +            if (methodName is not ("observe_v2" or "move" or "choose_item" or "turn" or "use" or "water_crop"
 +                or "clear_tile" or "till_soil" or "plant_seed" or "harvest_crop" or "harvest_with_scythe" or "exit_title" or "load_game_record"))
 +                return "blocked";
 +
 +            if (methodName == "load_game_record")
              {
--                args = parts.Skip(1).ToArray();
-+                if (Context.IsWorldReady || Context.IsMultiplayer || Game1.activeClickableMenu is not TitleMenu
-+                    || parts.Length != 2 || parts[1] is not (ExperimentFarm.Original or ExperimentFarm.Mixed or Production.Save))
-+                    return "blocked";
-             }
--            var method = typeof(ActionsAPI).GetMethod(methodName);
--            if (method == null)
-+            else if (methodName == "observe_v2")
-             {
 -                method = typeof(InitTaskAPI).GetMethod(methodName);
++                if (Context.IsWorldReady || Context.IsMultiplayer || Game1.activeClickableMenu is not TitleMenu
++                    || parts.Length != 2 || parts[1] is not (ExperimentFarm.Original or ExperimentFarm.Mixed or Production.Save or Journey.Save))
++                    return "blocked";
++            }
++            else if (methodName == "observe_v2")
++            {
 +                if (message != "observe_v2%3")
 +                    return "blocked";
 +            }
 +            else
 +            {
 +                // Check again on the game thread. Do not queue actions behind a menu or transition.
-+                if (!Context.IsWorldReady || !ExperimentFarm.IsAllowed() || Game1.currentLocation?.Name != "Farm"
++                if (!Context.IsWorldReady || !ExperimentFarm.IsAllowed() || Journey.Busy
++                    || (Game1.currentLocation?.Name != "Farm" && !(methodName == "exit_title" && Journey.OnRoute))
 +                    || Game1.activeClickableMenu != null || Game1.eventUp || Game1.dialogueUp || Game1.paused
 +                    || Game1.fadeToBlack || Game1.player.UsingTool || !Game1.player.canMove)
 +                    return "blocked";
@@ -174,7 +183,7 @@ index c4cafc2..ef66191 100644
              if (method != null)
              {
                  try
-@@ -364,6 +419,7 @@ namespace observeSpaceTest
+@@ -364,6 +428,7 @@ namespace observeSpaceTest
                  {
                      Monitor.Log($"Error invoking method '{methodName}': {ex.Message}", LogLevel.Error);
                      LogToFile($"Error invoking method '{methodName}': {ex.Message}");
@@ -182,7 +191,7 @@ index c4cafc2..ef66191 100644
  
                  }
              }
-@@ -393,6 +449,7 @@ namespace observeSpaceTest
+@@ -393,6 +458,7 @@ namespace observeSpaceTest
              
          }
  
@@ -190,7 +199,7 @@ index c4cafc2..ef66191 100644
          private void getMousePos(string command, string[] args)
          {
              TestUtils.print_mouse_pos(this);
-@@ -418,6 +475,7 @@ namespace observeSpaceTest
+@@ -418,6 +484,7 @@ namespace observeSpaceTest
              }
          }
  
@@ -198,7 +207,7 @@ index c4cafc2..ef66191 100644
          private void LogToFile(string message)
          {
              try
-@@ -431,6 +489,7 @@ namespace observeSpaceTest
+@@ -431,6 +498,7 @@ namespace observeSpaceTest
              }
          }
  
@@ -206,7 +215,7 @@ index c4cafc2..ef66191 100644
          private void answerDialogue(string command, string[] args)
          {
              if (args.Length < 2)
-@@ -709,9 +768,12 @@ namespace observeSpaceTest
+@@ -709,9 +777,12 @@ namespace observeSpaceTest
  
          }
  
@@ -219,7 +228,7 @@ index c4cafc2..ef66191 100644
          }
  
          private void StartAutoPathing(Vector2 targetTile)
-@@ -739,15 +801,29 @@ namespace observeSpaceTest
+@@ -739,15 +810,35 @@ namespace observeSpaceTest
              }
          }
  
@@ -246,17 +255,21 @@ index c4cafc2..ef66191 100644
          {
 -            Actions.updatePixelData(this);
 -            if (Game1.activeClickableMenu is ShippingMenu shippingMenu)
--            {
++            if (Journey.Busy)
+             {
 -                this.Monitor.Log("Shipping menu is on");
 -                shippingMenu.exitThisMenu();
 -                this.Monitor.Log("Shipping menu exited");
--            }
++                Journey.Tick(Monitor);
++                if (Journey.Busy)
++                    AllowBackgroundTicks(2000);
+             }
 +            if (resumeOptions != null && (Environment.TickCount64 >= restoreAt || !ExperimentFarm.IsAllowed()))
 +                RestoreFocusSetting();
          }
  
          private void OnMenuChanged(object? sender, MenuChangedEventArgs e)
-@@ -935,4 +1011,4 @@ namespace observeSpaceTest
+@@ -935,4 +1026,4 @@ namespace observeSpaceTest
              };
          }
      }
@@ -310,7 +323,7 @@ index d47d4ba..8c85bb9 100644
      <Folder Include="patches\" />
      <Folder Include="common\" />
 diff --git a/StardojoMod/actions/Actions.cs b/StardojoMod/actions/Actions.cs
-index f1d6de6..39e6115 100644
+index f1d6de6..2ec0351 100644
 --- a/StardojoMod/actions/Actions.cs
 +++ b/StardojoMod/actions/Actions.cs
 @@ -41,10 +41,10 @@ using StardewValley.GameData.Buildings;
@@ -382,7 +395,7 @@ index f1d6de6..39e6115 100644
              public int? Quantity { get; set; }
          }
 
-@@ -1946,6 +1957,19 @@ namespace ActionSpace.actions
+@@ -1946,6 +1957,24 @@ namespace ActionSpace.actions
  
          public class GameData
          {
@@ -390,9 +403,14 @@ index f1d6de6..39e6115 100644
 +            public bool WateringV2 => true;
 +            public bool HarvestV4 => true;
 +            public bool ProductionV5 => Production.Active;
++            public bool JourneyV6 => Journey.Active;
++            public bool Transit => Journey.Busy;
++            public string NavigationError => Journey.Error;
++            public bool PierreShop => Journey.Shop != null;
++            public Dictionary<string, int> SeedPrices => Journey.Prices();
 +            public string LoadId => ProductionV5 ? Production.LoadId : "";
-+            public bool DropsPending => ProductionV5 && Game1.currentLocation.debris.Any();
-+            public object[] LandTiles => ProductionV5 ? Production.Tiles().ToArray() : Array.Empty<object>();
++            public bool DropsPending => ProductionV5 && Game1.currentLocation.Name == "Farm" && Game1.currentLocation.debris.Any();
++            public object[] LandTiles => ProductionV5 && Game1.currentLocation.Name == "Farm" ? Production.Tiles().ToArray() : Array.Empty<object>();
 +            public int MaxItems { get; set; }
 +            public int WaterLeft { get; set; }
 +            public string SaveId { get; set; }
@@ -402,7 +420,7 @@ index f1d6de6..39e6115 100644
              public PlayerData Player { get; set; }
              public List<NPCData> NPCs { get; set; }
              public GameStateData GameState { get; set; }
-@@ -2078,7 +2102,8 @@ namespace ActionSpace.actions
+@@ -2078,7 +2107,8 @@ namespace ActionSpace.actions
              Console.WriteLine("time_point_5: " + DateTime.Now.ToString("HH:mm:ss.fff"));
              var currentMenuData = GetCurrentMenuData();
              Console.WriteLine("time_point_6: " + DateTime.Now.ToString("HH:mm:ss.fff"));
@@ -412,7 +430,7 @@ index f1d6de6..39e6115 100644
              Console.WriteLine("time_point_7: " + DateTime.Now.ToString("HH:mm:ss.fff"));
              var surroundingsData = GetSurroundings(size);
              Console.WriteLine("time_point_8: " + DateTime.Now.ToString("HH:mm:ss.fff"));
-@@ -2140,15 +2165,26 @@ namespace ActionSpace.actions
+@@ -2140,15 +2170,26 @@ namespace ActionSpace.actions
              List<CropInfo> cropCoordinates = new List<CropInfo>();
              foreach (TerrainFeature terrainFeature in Game1.currentLocation.terrainFeatures.Values)
              {
@@ -442,7 +460,7 @@ index f1d6de6..39e6115 100644
                          isDead = crop.dead.Value,
                          forage_crop = crop.forageCrop.Value,
                          current_phase = crop.currentPhase.Value,
-@@ -2239,6 +2275,13 @@ namespace ActionSpace.actions
+@@ -2239,6 +2280,13 @@ namespace ActionSpace.actions
              Console.WriteLine("time_point_11: " + DateTime.Now.ToString("HH:mm:ss.fff"));
              var res = new GameData()
              {
@@ -456,7 +474,7 @@ index f1d6de6..39e6115 100644
                  Player = playerData,
                  NPCs = npcData,
                  // Locations = allLocationsData,
-@@ -2246,7 +2289,7 @@ namespace ActionSpace.actions
+@@ -2246,7 +2294,7 @@ namespace ActionSpace.actions
                  Farm = farmData,
                  // Progression = progressionData,
                  CurrentMenuData = currentMenuData ?? new CurrentMenuData { type = "No Menu" },
@@ -465,7 +483,7 @@ index f1d6de6..39e6115 100644
                  // Doors = doorCoordinates,
                  Buildings = buildingsData,
                  Crops = cropCoordinates,
-@@ -2275,6 +2318,12 @@ namespace ActionSpace.actions
+@@ -2275,6 +2323,12 @@ namespace ActionSpace.actions
              public Vector2? position  { get; set; }
              public bool isWatered { get; set; }
              public bool isDead { get; set; }
@@ -478,7 +496,7 @@ index f1d6de6..39e6115 100644
              public bool forage_crop { get; set; }
              public int current_phase { get; set; }
          }
-@@ -2352,7 +2401,9 @@ namespace ActionSpace.actions
+@@ -2352,7 +2406,9 @@ namespace ActionSpace.actions
                  FacingDirection = Game1.player.facingDirection.Value,
                  Inventory = Game1.player.Items.Select(item => new InventoryItem {
                      Name = item?.Name,
@@ -489,7 +507,7 @@ index f1d6de6..39e6115 100644
                  }).ToList(),
                  CurrentInventory = new CurrentInventoryData
                  {
-@@ -2903,14 +2954,6 @@ namespace ActionSpace.actions
+@@ -2903,14 +2959,6 @@ namespace ActionSpace.actions
              return tileInfoList;
          }
 
@@ -504,7 +522,16 @@ index f1d6de6..39e6115 100644
          public class ChestItem
          {
              public string? Name { get; set; }
-@@ -3035,46 +3078,43 @@ namespace ActionSpace.actions
+@@ -2923,7 +2971,7 @@ namespace ActionSpace.actions
+             List<SaleItemInfo> shopMenuData = new List<SaleItemInfo>();
+             if (menu is ShopMenu shopMenu)
+             {
+-                foreach (StardewValley.Object obj in shopMenu.forSale.ToList())
++                foreach (var obj in shopMenu.forSale.OfType<StardewValley.Object>())
+                 {
+                     shopMenuData.Add(new SaleItemInfo()
+                     {
+@@ -3035,46 +3083,43 @@ namespace ActionSpace.actions
              }
          }
 
@@ -523,7 +550,7 @@ index f1d6de6..39e6115 100644
          {
 +            // 截图与尺寸必须来自同一次成功读取。过渡或失败时丢弃本帧，不能沿用上一帧。
 +            metadata = new GameMetaData { ViewportSize = new[] { 0, 0 } };
-+            if (!Context.IsWorldReady || !ExperimentFarm.IsAllowed() || Game1.currentLocation?.Name != "Farm"
++            if (!Context.IsWorldReady || !ExperimentFarm.IsAllowed() || (Game1.currentLocation?.Name != "Farm" && !Journey.OnRoute)
 +                || Game1.fadeToBlack || Random.Shared.Next(100) >= sampleRate)
 +                return null;
 +
@@ -577,10 +604,10 @@ index f1d6de6..39e6115 100644
          }
      }
 diff --git a/StardojoMod/actions/ActionsAPI.cs b/StardojoMod/actions/ActionsAPI.cs
-index bfc3478..9317d2a 100644
+index bfc3478..bb7301b 100644
 --- a/StardojoMod/actions/ActionsAPI.cs
 +++ b/StardojoMod/actions/ActionsAPI.cs
-@@ -251,6 +251,10 @@ namespace ActionSpace.actions
+@@ -251,7 +251,16 @@ namespace ActionSpace.actions
  
          public static string observe_v2(string sizeS, Mod mod)
          {
@@ -589,9 +616,15 @@ index bfc3478..9317d2a 100644
 +            if (!ExperimentFarm.IsAllowed())
 +                return "{\"WorldReady\":true,\"SaveId\":\"blocked\"}";
              var size = int.Parse(sizeS);
++            if (Journey.Busy)
++                return JsonConvert.SerializeObject(new {
++                    WorldReady = true, SaveId = Game1.uniqueIDForThisGame.ToString(),
++                    JourneyV6 = Journey.Active, Transit = true, LoadId = Production.LoadId
++                });
              var data = Actions.ExportGameData_v2(size, mod);
              mod.Monitor.Log("data received");
-@@ -300,6 +304,7 @@ namespace ActionSpace.actions
+             return data;
+@@ -300,6 +309,7 @@ namespace ActionSpace.actions
              return true;
          }
  
@@ -599,7 +632,7 @@ index bfc3478..9317d2a 100644
          public async static Task<bool> enter_load_menu(Mod mod)
          {
              var taskCompletionSource = new TaskCompletionSource<bool>();
-@@ -309,12 +314,14 @@ namespace ActionSpace.actions
+@@ -309,12 +319,14 @@ namespace ActionSpace.actions
              return true;
          }
  
@@ -614,7 +647,7 @@ index bfc3478..9317d2a 100644
                  SaveGame.Load(record_name);
                  IClickableMenu activeClickableMenu = Game1.activeClickableMenu;
                  TitleMenu val;
-@@ -325,13 +332,16 @@ namespace ActionSpace.actions
+@@ -325,13 +337,16 @@ namespace ActionSpace.actions
              }
              catch (Exception ex)
              {
@@ -631,7 +664,7 @@ index bfc3478..9317d2a 100644
          public async static Task<bool> load_game(string which, Mod mod)
          {
              var taskCompletionSource = new TaskCompletionSource<bool>();
-@@ -353,9 +363,10 @@ namespace ActionSpace.actions
+@@ -353,9 +368,10 @@ namespace ActionSpace.actions
              return true;
          }
  
@@ -645,10 +678,10 @@ index bfc3478..9317d2a 100644
          public static void open_map(Mod mod)
 diff --git a/StardojoMod/actions/ExperimentFarm.cs b/StardojoMod/actions/ExperimentFarm.cs
 new file mode 100644
-index 0000000..9af22d2
+index 0000000..6b24499
 --- /dev/null
 +++ b/StardojoMod/actions/ExperimentFarm.cs
-@@ -0,0 +1,105 @@
+@@ -0,0 +1,106 @@
 +using Microsoft.Xna.Framework;
 +using StardewModdingAPI;
 +using StardewValley;
@@ -673,6 +706,7 @@ index 0000000..9af22d2
 +            (396780002, "Agent Farming") => Original,
 +            (496780004, "Agent V4") => Mixed,
 +            (596780005, "Agent V5") => Production.Save,
++            (696780006, "Agent V6") => Journey.Save,
 +            _ => null
 +        };
 +        return slot != null && (RequestedSave == null || RequestedSave == slot);
