@@ -8,14 +8,12 @@ from dataclasses import asdict, dataclass, replace
 from hashlib import sha256
 from pathlib import Path
 
-from agent.production import ProductionTask
+from agent.tasks.production import ProductionTask, parse_production
 from game.constants import OBSTACLES, PLANT, PLOT, PRODUCE, TILL, WATER
 from game.farm import Farm
 from game.models import Observation
 from game.observation import inspect
 from runtime.errors import StopRun
-
-from .production_plan import parse_production
 
 
 @dataclass

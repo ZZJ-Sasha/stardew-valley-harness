@@ -93,13 +93,13 @@ def dispatch(text: str, adapter: StarDojoAdapter, log: Recorder, *, preview=Fals
              authorize=None, choose=None) -> list:
     """调用方持有 game_lock。面板注入购买确认及后续任务选择，命令行保留原交互。"""
     from agent.batch import BatchRunner
-    from agent.care import CareTask
     from agent.care_runner import CareRunner
     from agent.choices import offer
     from agent.dispatch import resolve
-    from agent.journey_plan import JourneyTask, handles
-    from agent.production import ProductionTask
     from agent.production_runner import ProductionRunner
+    from agent.tasks.care import CareTask
+    from agent.tasks.journey import JourneyTask, handles
+    from agent.tasks.production import ProductionTask
 
     raw = adapter.observe() if handles(text) else None
     task = resolve(text, raw, log.directory.parent)

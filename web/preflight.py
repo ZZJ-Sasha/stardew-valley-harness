@@ -7,17 +7,16 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from agent.batch import capacity
-from agent.care import CareTask
 from agent.dispatch import resolve
 from agent.journey import JourneyAnalysis, analyze_journey
 from agent.journey_memory import JourneyMemory
-from agent.journey_plan import JourneyTask, budget
-from agent.production import ProductionTask, max_batch
 from agent.production_memory import ProductionMemory
-from agent.production_plan import parse_production
 from agent.production_runner import remaining
 from agent.session import SessionMemory
-from agent.tasks import targets
+from agent.tasks.care import CareTask
+from agent.tasks.journey import JourneyTask, budget
+from agent.tasks.production import ProductionTask, max_batch, parse_production
+from agent.tasks.watering import targets
 from game.constants import GRAB, JOURNEY_ID, SAMPLE_PLAYERS, SCYTHE, WATER
 from game.farm import Farm
 from game.observation import inspect

@@ -3,7 +3,7 @@ from dataclasses import replace
 from unittest import TestCase
 
 from agent.strategy import batch_request, read_strategy
-from agent.tasks import parse_task
+from agent.tasks.watering import parse_task
 from runtime.errors import StopRun
 from tests.test_planner import answer, sample
 

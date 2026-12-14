@@ -8,7 +8,7 @@ from time import sleep
 
 import uvicorn
 
-from .app import HOST, create_app
+from web.app import HOST, create_app
 
 
 def open_panel():

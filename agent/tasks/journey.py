@@ -3,14 +3,12 @@
 import re
 from dataclasses import dataclass
 
-from agent.production_plan import parse_production
+from agent.tasks.parsing import parse_number
+from agent.tasks.production import ProductionTask, max_batch, parse_production
 from game.constants import SEEDS
 from game.farm import Farm
 from game.world import CLOSE, World
 from runtime.errors import StopRun
-
-from .production import ProductionTask, max_batch
-from .tasks import _number
 
 _SHOP = r"(?:皮埃尔(?:的)?(?:杂货店|商店)?|杂货店|商店)"
 _NUMBER = r"[零一二两三四五六七八九十百0-9]+"
@@ -45,8 +43,8 @@ def handles(text: str) -> bool:
 def _amount(value: str) -> int:
     match = re.fullmatch(r"([一二两三四五六七八九])百(?:零?(.+))?", value)
     if match:
-        return _number(match[1]) * 100 + _number(match[2] or "零")
-    return _number(value)
+        return parse_number(match[1]) * 100 + parse_number(match[2] or "零")
+    return parse_number(value)
 
 
 def parse_journey(text: str) -> JourneyTask:
@@ -70,12 +68,12 @@ def parse_journey(text: str) -> JourneyTask:
     cap = _amount(caps[0]) if caps else 0 if no_buy else None
     s = re.sub(rf"{_BUDGET}|{_NO_BUY}", "", s).strip("，,、")
     additional = re.fullmatch(rf"再(?:购买|买|采购)({_NUMBER})(?:颗|个|包|袋|粒)(?:种子)?", s)
-    if additional and not no_buy and (count := _number(additional[1])):
+    if additional and not no_buy and (count := parse_number(additional[1])):
         return JourneyTask("buy", buy=count, cap=cap, extra=True)
     match = _BUY.fullmatch(s)
     if match:
         extra, number, crop, grow = match.groups()
-        count = _number(number)
+        count = parse_number(number)
         if not count or no_buy:
             raise StopRun("请明确要新增购买的种子数量。")
         seed = SEEDS[crop]

@@ -3,11 +3,10 @@
 import re
 from dataclasses import dataclass
 
+from agent.tasks.parsing import parse_number
 from game.constants import GRAB, PLOT, SCYTHE, WATER
 from game.farm import Farm
 from runtime.errors import StopRun
-
-from .tasks import _number
 
 SKILLS = (GRAB, SCYTHE, WATER)
 
@@ -66,7 +65,7 @@ def parse_care(text: str) -> CareTask | None:
     counts = re.findall(r"([0-9零一二两三四五六七八九十百]+)[株棵颗个格]", s)
     if len(counts) > 1 or (counts and (mode == "care" or ids)):
         raise StopRun("请单独指定采收数量。")
-    quantity = _number(counts[0]) if counts else None
+    quantity = parse_number(counts[0]) if counts else None
     if quantity is not None and not 1 <= quantity <= 16:
         raise StopRun("采收数量须为 1～16 株。")
     kinds = [k for k, name in (("472", "防风草"), ("477", "羽衣甘蓝")) if name in s]

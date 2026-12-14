@@ -13,9 +13,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from game.adapter import AdapterError, StarDojoAdapter
 from runtime import paths
 from runtime.errors import StopRun
-
-from .panel import Panel
-from .progress import friendly
+from web.panel import Panel
+from web.progress import friendly
 
 STATIC = Path(__file__).parent / "static"
 HOST = "127.0.0.1:10784"

@@ -4,10 +4,9 @@ import sys
 from dataclasses import replace
 from typing import Callable
 
+from agent.tasks.watering import Task, targets
 from game.farm import Farm
 from runtime.recorder import Recorder
-
-from .tasks import Task, targets
 
 Chooser = Callable[[list[str]], int | None]
 

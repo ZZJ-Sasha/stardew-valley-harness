@@ -14,9 +14,8 @@ from main import dispatch
 from runtime.errors import StopRun
 from runtime.lock import game_lock
 from runtime.recorder import Recorder
-
-from .preflight import Prepared, prepare, state
-from .progress import Progress
+from web.preflight import Prepared, prepare, state
+from web.progress import Progress
 
 logger = logging.getLogger(__name__)
 

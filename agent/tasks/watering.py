@@ -3,25 +3,13 @@
 import re
 from dataclasses import dataclass, replace
 
+from agent.tasks.parsing import parse_number
 from game.constants import PLOT
 from game.farm import Farm
 from runtime.errors import StopRun
 
 STRATEGIES = ("left_to_right", "right_to_left", "nearest_first", "snake")
 _NUMBER = r"[0-9零一二两三四五六七八九十百]+"
-
-
-def _number(s: str) -> int:
-    if s.isdecimal():
-        return int(s)
-    s = s.replace("两", "二")
-    digits = "零一二三四五六七八九"
-    if len(s) == 1 and s in digits:
-        return digits.index(s)
-    match = re.fullmatch(r"([一二三四五六七八九]?)十([一二三四五六七八九]?)", s)
-    if match:
-        return 10 * digits.index(match[1] or "一") + digits.index(match[2] or "零")
-    raise StopRun("请用阿拉伯数字明确数量和资源上限。")
 
 
 @dataclass(frozen=True)
@@ -85,7 +73,7 @@ def parse_task(text: str) -> Task:
         if len(matches) > 1:
             raise StopRun("同一资源请只指定一个限制。")
         if matches:
-            bounds[key] = max(int(key == "minimum_stamina"), _number(matches[0]))
+            bounds[key] = max(int(key == "minimum_stamina"), parse_number(matches[0]))
             s = re.sub(pattern, "", s)
     if re.search(r"保留|至少留|体力|份水|最多|至多", s):
         raise StopRun("资源限制不清，请用“保留 250 点体力”或“最多使用 5 份水”。")
@@ -125,7 +113,7 @@ def parse_task(text: str) -> Task:
     counts = re.findall(rf"({_NUMBER})[株棵颗个格]", s)
     if len(counts) > 1:
         raise StopRun("一次只处理一组浇水目标。")
-    n = _number(counts[0]) if counts else None
+    n = parse_number(counts[0]) if counts else None
     if n is not None and not 1 <= n <= 16:
         raise StopRun("数量必须在 1～16 株之间。")
     if "中间" in s or "中央" in s:

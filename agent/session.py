@@ -8,12 +8,11 @@ from contextlib import closing
 from hashlib import sha256
 from pathlib import Path
 
+from agent.tasks.watering import STRATEGIES
 from game.constants import PLOT, PRODUCE, SAMPLE_PLAYERS
 from game.models import Observation
 from game.observation import inspect, parse_point
 from runtime.errors import StopRun
-
-from .tasks import STRATEGIES
 
 
 def _fingerprint(raw: dict, care: dict | None = None) -> tuple[str, int]:

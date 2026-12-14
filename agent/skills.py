@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from typing import Protocol
 
+from agent.land_skills import TOOLS, AdjacentSkill, ClearSkill, PlantSkill, TillSkill, Unavailable, land_at
 from game.adapter import StarDojoAdapter
 from game.constants import GRAB, PRODUCE, SCYTHE, WATER, WATERING_CAN
 from game.models import Goal, Observation
@@ -11,8 +12,6 @@ from runtime.recorder import Recorder
 from watering.evaluator import evaluate
 from watering.harness import Harness, check_water_land
 from watering.policy import decide_nearby
-
-from .land_skills import TOOLS, AdjacentSkill, ClearSkill, PlantSkill, TillSkill, Unavailable, land_at
 
 
 class Skill(Protocol):

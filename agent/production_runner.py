@@ -5,8 +5,13 @@ from contextlib import closing
 from dataclasses import asdict, replace
 from time import monotonic
 
+from agent.batch import MAX_PLANS
 from agent.llm.bailian import Bailian, Response
-from agent.production import ProductionTask, cost, max_batch, unavailable
+from agent.production_memory import Checkpoint, ProductionMemory
+from agent.production_plan import request, validate
+from agent.runner import finish
+from agent.skills import SkillExecutor, Unavailable
+from agent.tasks.production import ProductionTask, cost, max_batch, parse_production, unavailable
 from game.adapter import AdapterError, StarDojoAdapter
 from game.constants import PLANT, WATER
 from game.farm import Farm
@@ -14,12 +19,6 @@ from game.models import Goal, Observation
 from game.observation import inspect
 from runtime.errors import StopRun, Unreachable
 from runtime.recorder import Recorder
-
-from .batch import MAX_PLANS
-from .production_memory import Checkpoint, ProductionMemory
-from .production_plan import parse_production, request, validate
-from .runner import finish
-from .skills import SkillExecutor, Unavailable
 
 LABELS = {"clear_weeds": "清杂草", "clear_twig": "清树枝", "clear_stone": "清石块",
           "till_soil": "锄地", PLANT: "播种", WATER: "浇水"}

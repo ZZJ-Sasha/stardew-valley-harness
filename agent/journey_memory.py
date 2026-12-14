@@ -8,15 +8,14 @@ from hashlib import sha256
 from pathlib import Path
 
 from agent.navigation import route
-from agent.production import ProductionTask
+from agent.production_memory import Checkpoint, _check_progress
+from agent.tasks.journey import parse_journey
+from agent.tasks.production import ProductionTask
 from game.constants import PLANT
 from game.models import Observation
 from game.observation import inspect
 from game.world import inspect_world
 from runtime.errors import StopRun
-
-from .journey_plan import parse_journey
-from .production_memory import Checkpoint, _check_progress
 
 
 def _digest(value) -> str:

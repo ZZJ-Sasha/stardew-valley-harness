@@ -6,8 +6,8 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from agent.production_memory import Checkpoint, ProductionMemory
-from agent.production_plan import parse_production
 from agent.session import SessionMemory
+from agent.tasks.production import parse_production
 from runtime.errors import StopRun
 from tests.test_farm_state import mixed_frame
 from tests.test_harness import frame

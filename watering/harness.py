@@ -10,8 +10,7 @@ from game.observation import inspect
 from runtime.errors import StopRun
 from runtime.recorder import Recorder
 from watering.evaluator import evaluate
-
-from .policy import Action, decide
+from watering.policy import Action, decide
 
 
 def validate(action: Action, goal: Goal, state: Observation) -> None:

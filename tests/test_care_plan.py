@@ -2,8 +2,8 @@ import json
 from dataclasses import replace
 from unittest import TestCase
 
-from agent.care import parse_care
 from agent.care_plan import request, validate
+from agent.tasks.care import parse_care
 from game.farm import Farm
 from game.observation import inspect
 from runtime.errors import StopRun

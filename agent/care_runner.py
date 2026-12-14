@@ -4,8 +4,14 @@ from contextlib import closing
 from dataclasses import asdict, replace
 from time import monotonic
 
+from agent.batch import MAX_PLANS
+from agent.care_plan import Plan, request, validate
+from agent.choices import Chooser, select
 from agent.llm.bailian import Bailian, Response
+from agent.runner import finish
+from agent.session import SessionMemory
 from agent.skills import SkillExecutor, Unavailable
+from agent.tasks.care import CareTask, parse_care
 from game.adapter import AdapterError, StarDojoAdapter
 from game.constants import GRAB, SCYTHE, WATER
 from game.farm import Farm
@@ -13,13 +19,6 @@ from game.observation import inspect
 from runtime.errors import StopRun, Unreachable
 from runtime.recorder import Recorder
 from runtime.replay import format_plan, format_skill, format_work
-
-from .batch import MAX_PLANS
-from .care import CareTask, parse_care
-from .care_plan import Plan, request, validate
-from .choices import Chooser, select
-from .runner import finish
-from .session import SessionMemory
 
 LABEL = {GRAB: "手摘", SCYTHE: "镰刀采收", WATER: "浇水"}
 
@@ -54,7 +53,7 @@ class CareRunner:
         print(f"[资源] {water} · 体力 {state.stamina:g} · 背包空位 {slots}"
               f" · {'有' if state.scythe_slot() is not None else '无'}镰刀")
         if state.v5:
-            from .production_runner import land_report
+            from agent.production_runner import land_report
             message = land_report(farm)
             self.log.record("land_survey", message=message)
             print(message)

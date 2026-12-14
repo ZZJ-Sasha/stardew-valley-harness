@@ -2,16 +2,14 @@
 
 from pathlib import Path
 
+from agent.production_memory import ProductionMemory
+from agent.session import SessionMemory
+from agent.tasks.care import CareTask, parse_care
+from agent.tasks.journey import JourneyTask, handles, parse_journey
+from agent.tasks.production import ProductionTask, parse_production
+from agent.tasks.watering import Task, parse_task
 from game.constants import JOURNEY_ID
 from runtime.errors import StopRun
-
-from .care import CareTask, parse_care
-from .journey_plan import JourneyTask, handles, parse_journey
-from .production import ProductionTask
-from .production_memory import ProductionMemory
-from .production_plan import parse_production
-from .session import SessionMemory
-from .tasks import Task, parse_task
 
 
 def resolve(text: str, raw: dict | None, root: Path) -> JourneyTask | ProductionTask | CareTask | Task:

@@ -1,7 +1,7 @@
 from dataclasses import replace
 from unittest import TestCase
 
-from agent.production import ProductionTask, cost, max_batch, unavailable
+from agent.tasks.production import ProductionTask, cost, max_batch, unavailable
 from game.farm import Farm
 from game.observation import inspect
 from runtime.errors import StopRun

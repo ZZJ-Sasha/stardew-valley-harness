@@ -5,10 +5,9 @@ from dataclasses import asdict, dataclass
 
 from agent.llm.bailian import MODEL, Response
 from agent.llm.prompts import WATERING
+from agent.tasks.watering import STRATEGIES, Task
 from game.farm import Farm
 from runtime.errors import StopRun
-
-from .tasks import STRATEGIES, Task
 
 
 @dataclass(frozen=True)

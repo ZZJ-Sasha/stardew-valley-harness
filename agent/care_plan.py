@@ -5,13 +5,12 @@ from dataclasses import dataclass
 
 from agent.llm.bailian import MODEL, Response
 from agent.llm.prompts import CARE
+from agent.routes import route
+from agent.tasks.care import SKILLS, CareTask
+from agent.tasks.watering import STRATEGIES
 from game.constants import WATER, WATERING_CAN
 from game.farm import Farm
 from runtime.errors import StopRun
-
-from .care import SKILLS, CareTask
-from .routes import route
-from .tasks import STRATEGIES
 
 
 @dataclass(frozen=True)

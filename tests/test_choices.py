@@ -5,7 +5,7 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from agent.choices import offer
-from agent.tasks import Task, parse_task, targets
+from agent.tasks.watering import Task, parse_task, targets
 from game.farm import Farm
 from game.models import Observation
 from runtime.recorder import Recorder
