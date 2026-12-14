@@ -5,12 +5,13 @@ import subprocess
 import time
 from pathlib import Path
 
+from game.adapter import AdapterError, StarDojoAdapter
+from game.constants import MIXED_ID
+from game.observation import inspect, parse_point
 from runtime.errors import StopRun
 from runtime.lock import game_lock
 from runtime.paths import ROOT, RUNS
 from tests.live_v3 import TILES, valid_png
-from watering.adapter import AdapterError, StarDojoAdapter
-from watering.evaluator import MIXED_ID, _point, inspect
 
 TASK = "成熟的收获，缺水的浇水"
 GRAB = {"A2", "A3", "B1", "B2", "B3"}
@@ -31,7 +32,7 @@ def check_world(raw: dict) -> None:
 def cells(raw: dict) -> dict[str, dict]:
     # 验收只用预定坐标和插件原始字段，不能用 Agent 自己的分类结果作答案。
     check_world(raw)
-    return {BY_TILE[_point(c["position"])]: c for c in raw["Crops"]}
+    return {BY_TILE[parse_point(c["position"])]: c for c in raw["Crops"]}
 
 
 def products(raw: dict) -> dict[str, int]:
@@ -46,7 +47,7 @@ def products(raw: dict) -> dict[str, int]:
 def check_initial(raw: dict) -> None:
     tiles = cells(raw)
     if (raw["WaterLeft"] != 40 or raw["Player"]["Stamina"] != 270
-            or _point(raw["Player"]["Position"]) != (64, 15)
+            or parse_point(raw["Player"]["Position"]) != (64, 15)
             or set(tiles) != set(TILES) - EMPTY or any(products(raw).values())):
         raise StopRun("混合样例起点、资源、空格或背包与原始状态不一致。")
     for name, crop in tiles.items():

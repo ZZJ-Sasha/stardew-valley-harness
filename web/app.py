@@ -10,9 +10,9 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
+from game.adapter import AdapterError, StarDojoAdapter
 from runtime import paths
 from runtime.errors import StopRun
-from watering.adapter import AdapterError, StarDojoAdapter
 
 from .panel import Panel
 from .progress import friendly

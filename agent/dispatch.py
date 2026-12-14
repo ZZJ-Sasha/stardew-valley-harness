@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
+from game.constants import JOURNEY_ID
 from runtime.errors import StopRun
-from watering.evaluator import JOURNEY_ID
 
 from .care import CareTask, parse_care
 from .journey_plan import JourneyTask, handles, parse_journey

@@ -2,9 +2,9 @@ from dataclasses import replace
 from unittest import TestCase
 
 from agent.routes import STRATEGIES, route
-from agent.world import Farm
+from game.farm import Farm
+from game.models import Observation
 from runtime.errors import StopRun, Unreachable
-from watering.evaluator import Observation
 from watering.policy import Action, decide, decide_nearby
 
 

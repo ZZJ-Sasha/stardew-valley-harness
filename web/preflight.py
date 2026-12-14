@@ -12,17 +12,17 @@ from agent.dispatch import resolve
 from agent.journey import JourneyAnalysis, analyze_journey
 from agent.journey_memory import JourneyMemory
 from agent.journey_plan import JourneyTask, budget
-from agent.navigation import CLOSE, inspect_world
 from agent.production import ProductionTask, max_batch
 from agent.production_memory import ProductionMemory
 from agent.production_plan import parse_production
 from agent.production_runner import remaining
 from agent.session import SessionMemory
-from agent.skills import GRAB, SCYTHE, WATER
 from agent.tasks import targets
-from agent.world import Farm
+from game.constants import GRAB, JOURNEY_ID, SAMPLE_PLAYERS, SCYTHE, WATER
+from game.farm import Farm
+from game.observation import inspect
+from game.world import CLOSE, inspect_world
 from runtime.errors import StopRun
-from watering.evaluator import JOURNEY_ID, SAMPLE_PLAYERS, inspect
 
 
 def _observe(raw):

@@ -3,18 +3,16 @@
 from dataclasses import dataclass
 from typing import Protocol
 
+from game.adapter import StarDojoAdapter
+from game.constants import GRAB, PRODUCE, SCYTHE, WATER, WATERING_CAN
+from game.models import Goal, Observation
 from runtime.errors import StopRun
 from runtime.recorder import Recorder
-from watering.adapter import StarDojoAdapter
-from watering.evaluator import PRODUCE, WATERING_CAN, Goal, Observation, evaluate
+from watering.evaluator import evaluate
 from watering.harness import Harness, check_water_land
 from watering.policy import decide_nearby
 
 from .land_skills import TOOLS, AdjacentSkill, ClearSkill, PlantSkill, TillSkill, Unavailable, land_at
-
-WATER = "water_crop"
-GRAB = "harvest_crop"
-SCYTHE = "harvest_with_scythe"
 
 
 class Skill(Protocol):

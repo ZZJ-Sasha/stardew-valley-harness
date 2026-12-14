@@ -2,10 +2,10 @@
 
 from dataclasses import dataclass, field
 
+from game.farm import Farm
 from runtime.errors import StopRun
 
 from .planner import Decision, Intent, check_instruction, target_pool
-from .world import Farm
 
 
 @dataclass

@@ -3,11 +3,11 @@
 import re
 from dataclasses import dataclass
 
+from game.constants import GRAB, PLOT, SCYTHE, WATER
+from game.farm import Farm
 from runtime.errors import StopRun
 
-from .skills import GRAB, SCYTHE, WATER
 from .tasks import _number
-from .world import _TILES, Farm
 
 SKILLS = (GRAB, SCYTHE, WATER)
 
@@ -60,7 +60,7 @@ def parse_care(text: str) -> CareTask | None:
         raise StopRun("请指定一排或整块农田。")
     scope = rows[0] if rows else "all"
     ids = tuple(re.findall(r"[A-Z][0-9]+", s))
-    if (len(ids) != len(set(ids)) or any(n not in _TILES or (rows and n[0] != scope) for n in ids)
+    if (len(ids) != len(set(ids)) or any(n not in PLOT or (rows and n[0] != scope) for n in ids)
             or (ids and "到" in s)):
         raise StopRun("目标编号无效。")
     counts = re.findall(r"([0-9零一二两三四五六七八九十百]+)[株棵颗个格]", s)

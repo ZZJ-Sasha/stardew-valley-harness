@@ -5,12 +5,13 @@ from unittest import TestCase
 from unittest.mock import Mock, call, patch
 
 from agent.skills import SkillExecutor, Unavailable
+from game.adapter import AdapterError, RequestTimeout, StarDojoAdapter
+from game.models import Goal, Stack
+from game.observation import inspect
 from runtime.errors import StopRun, Unreachable
 from tests.test_farm_state import mixed_frame
 from tests.test_runner import SimFarm
 from tests.v5_fixture import frame5
-from watering.adapter import AdapterError, RequestTimeout, StarDojoAdapter
-from watering.evaluator import Goal, Stack, inspect
 
 
 def stand_at(state, name, slot):

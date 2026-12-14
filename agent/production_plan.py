@@ -4,17 +4,17 @@ import json
 import re
 from dataclasses import dataclass
 
+from agent.production import TOOLS, ProductionTask, cost, max_batch, unavailable
+from game.constants import PLANT, PLOT, PRODUCE, SEEDS, WATER
+from game.farm import Farm
+from game.geometry import manhattan
+from game.models import Goal
 from runtime.errors import StopRun
-from watering.evaluator import PRODUCE, Goal
-from watering.policy import manhattan
 
 from .model import MODEL, Response
-from .production import PLANT, TOOLS, WATER, ProductionTask, cost, max_batch, unavailable
 from .routes import route
 from .tasks import STRATEGIES, _number
-from .world import _TILES, Farm
 
-_SEEDS = {"防风草": "472", "羽衣甘蓝": "477"}
 _ROWS = (("A", r"上[面边方的]*[一1]?[排行]|第[一1][排行]|A[排行]"),
          ("B", r"下[面边方的]*[一1]?[排行]|第[二2][排行]|B[排行]"))
 _COUNT = r"([0-9零一二两三四五六七八九十百]+)(?:格子?|株|棵|颗|个格子?|块|个)"
@@ -41,7 +41,7 @@ def parse_production(text: str) -> ProductionTask | None:
     if re.search("只|仅", s) and "播种" in s:
         s = re.sub("已(?:经)?锄好的", "", s)
     species = re.findall("防风草|羽衣甘蓝", s)
-    seed = _SEEDS[species[0]] if len(species) == 1 else None
+    seed = SEEDS[species[0]] if len(species) == 1 else None
     s = re.sub(r"(?:防风草|羽衣甘蓝)(?:种子)?", "", s)
     actions = re.findall(_ACTION, s)
     if len(actions) != 1 or len(species) > 1:
@@ -75,7 +75,7 @@ def parse_production(text: str) -> ProductionTask | None:
     ids = tuple(re.findall(r"[A-Z][0-9]+", s))
     counts = re.findall(_COUNT, s)
     if (len(scopes) > 1 or len(counts) > 1 or (ids and counts) or len(ids) != len(set(ids))
-            or any(n not in _TILES or scope != "all" and n[0] != scope for n in ids)):
+            or any(n not in PLOT or scope != "all" and n[0] != scope for n in ids)):
         raise StopRun("请指定一排、数量或逐一列出有效地块编号。")
     quantity = _number(counts[0]) if counts else len(ids) or None
     if quantity is not None and not 1 <= quantity <= {"all": 16, "A": 9, "B": 7}[scope]:
@@ -127,7 +127,7 @@ def _candidates(task: ProductionTask, farm: Farm, jobs: dict[str, list[str]], qu
     # 重新规划只允许从尚未完成的已授权地块中选择。
     if type(quantity) is not int or quantity < 1 or (task.quantity and quantity > task.quantity):
         raise StopRun("生产计划数量无效。")
-    if not farm.state.v5 or any(n not in _TILES or n not in farm.state.land or n in farm.unreachable
+    if not farm.state.v5 or any(n not in PLOT or n not in farm.state.land or n in farm.unreachable
                                 or task.scope != "all" and n[0] != task.scope
                                 or task.ids and n not in task.ids for n in jobs):
         raise StopRun("候选地块超出生产授权范围。")

@@ -8,12 +8,12 @@ from unittest.mock import Mock, call, patch
 
 from agent.model import Bailian, Response
 from agent.session import SessionMemory
+from game.adapter import AdapterError, RequestTimeout, StarDojoAdapter
 from runtime.errors import StopRun
 from runtime.recorder import Recorder
 from tests.live_v4 import GRAB, HARVEST, TASK, WATER, cells, products, verify
 from tests.test_farm_state import mixed_frame
 from tests.test_runner import SimFarm
-from watering.adapter import AdapterError, RequestTimeout, StarDojoAdapter
 
 
 class MixedFarm(SimFarm):

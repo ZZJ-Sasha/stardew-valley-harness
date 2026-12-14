@@ -9,12 +9,13 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
+from game.adapter import AdapterError, StarDojoAdapter
+from game.constants import PRODUCTION_ID
+from game.observation import inspect, parse_point
 from runtime.errors import StopRun
 from runtime.lock import game_lock
 from runtime.paths import ROOT, RUNS
 from tests.live_v3 import TILES, valid_png
-from watering.adapter import AdapterError, StarDojoAdapter
-from watering.evaluator import PRODUCTION_ID, _point, inspect
 
 BY_TILE = {value: name for name, value in TILES.items()}
 LOWER = {f"B{i}" for i in range(1, 7)}
@@ -46,7 +47,7 @@ def fields(raw: dict) -> dict[str, dict]:
 
 def crops(raw: dict) -> dict[str, dict]:
     # 背包可容纳性随拾取变化，不属于作物生长状态。
-    return {BY_TILE[_point(c["position"])]: {k: v for k, v in c.items() if k != "can_store"}
+    return {BY_TILE[parse_point(c["position"])]: {k: v for k, v in c.items() if k != "can_store"}
             for c in raw["Crops"]}
 
 
@@ -65,12 +66,12 @@ def check_initial(raw: dict) -> None:
     check_world(raw)
     land, existing = fields(raw), crops(raw)
     if (raw["WaterLeft"] != 40 or raw["Player"]["Stamina"] != 270
-            or _point(raw["Player"]["Position"]) != (64, 15)
+            or parse_point(raw["Player"]["Position"]) != (64, 15)
             or seeds(raw) != {"472": 15, "477": 15}
             or set(existing) != TILES.keys() - LOWER - UPPER):
         raise StopRun("V5 起点、资源或作物范围与预设不符。")
     for name, tile in land.items():
-        if ((_point(tile["position"]) != TILES[name])
+        if ((parse_point(tile["position"]) != TILES[name])
                 or (tile["obstacle"], tile["obstacle_id"]) != DEBRIS.get(name, (None, None))
                 or tile["tillable"] != (name in BARE) or tile["plantable"] != (name in TILLED)
                 or tile["tilled"] != (name in TILLED or name in existing)

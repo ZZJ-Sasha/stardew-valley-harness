@@ -3,11 +3,14 @@
 import time
 from dataclasses import asdict, replace
 
+from game.adapter import AdapterError, RequestTimeout, StarDojoAdapter
+from game.constants import SAMPLE_PLAYERS, WATERING_CAN
+from game.models import Goal, Observation
+from game.observation import inspect
 from runtime.errors import StopRun
 from runtime.recorder import Recorder
-from watering.evaluator import SAMPLE_PLAYERS, WATERING_CAN, Goal, Observation, evaluate, inspect
+from watering.evaluator import evaluate
 
-from .adapter import AdapterError, RequestTimeout, StarDojoAdapter
 from .policy import Action, decide
 
 

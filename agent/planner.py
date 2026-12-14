@@ -4,11 +4,11 @@ import json
 import re
 from dataclasses import asdict, dataclass
 
+from game.farm import Farm
 from runtime.errors import StopRun
 
 from .model import MODEL, Response
 from .prompts import SYSTEM
-from .world import Farm
 
 ROWS = ("A", "B", "any")
 PRIORITIES = ("left", "right", "nearest", "any")

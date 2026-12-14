@@ -4,11 +4,11 @@ from unittest import TestCase
 
 from agent.care import parse_care
 from agent.care_plan import request, validate
-from agent.world import Farm
+from game.farm import Farm
+from game.observation import inspect
 from runtime.errors import StopRun
 from tests.test_farm_state import mixed_frame
 from tests.test_planner import answer
-from watering.evaluator import inspect
 
 
 class CarePlanTests(TestCase):

@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from watering.adapter import AdapterError, RequestTimeout, StarDojoAdapter
+from game.adapter import AdapterError, RequestTimeout, StarDojoAdapter
 
 
 class AdapterTests(unittest.TestCase):
@@ -18,7 +18,7 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(self.sock.sendall.call_count, 2)
 
     def setUp(self):
-        patcher = patch("watering.adapter.socket.create_connection")
+        patcher = patch("game.adapter.socket.create_connection")
         self.connect = patcher.start()
         self.addCleanup(patcher.stop)
         self.connection = self.connect.return_value
@@ -102,7 +102,7 @@ class AdapterTests(unittest.TestCase):
 
     def test_time_budget_is_shared_by_all_reads(self):
         self.sock.recv.return_value = b"partial"
-        with patch("watering.adapter.time.monotonic", side_effect=[0, 1, 2, 6]):
+        with patch("game.adapter.time.monotonic", side_effect=[0, 1, 2, 6]):
             with self.assertRaises(RequestTimeout):
                 self.adapter.use()
         self.sock.recv.assert_called_once()
@@ -110,7 +110,7 @@ class AdapterTests(unittest.TestCase):
 
     def test_rejects_oversized_frame(self):
         self.sock.recv.return_value = b"12345678"
-        with patch("watering.adapter._MAX_FRAME", 8):
+        with patch("game.adapter._MAX_FRAME", 8):
             with self.assertRaises(AdapterError):
                 self.adapter.observe()
         self.sock.recv.assert_called_once()

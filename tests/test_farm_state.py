@@ -2,11 +2,12 @@
 
 from unittest import TestCase
 
-from agent.world import Farm
+from game.constants import MIXED_ID
+from game.farm import Farm
+from game.observation import inspect
 from runtime.errors import StopRun
 from runtime.recorder import _summary
 from tests.test_runner import SimFarm
-from watering.evaluator import MIXED_ID, inspect
 
 
 def mixed_frame():

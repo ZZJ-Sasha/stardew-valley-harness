@@ -4,20 +4,22 @@ from contextlib import closing
 from dataclasses import asdict, replace
 from time import monotonic
 
+from agent.skills import SkillExecutor
+from game.adapter import AdapterError, StarDojoAdapter
+from game.constants import WATER
+from game.farm import Farm
+from game.models import Observation
+from game.observation import inspect
 from runtime.errors import StopRun, Unreachable
 from runtime.recorder import Recorder
-from watering.adapter import AdapterError, StarDojoAdapter
-from watering.evaluator import Observation, inspect
 
 from .memory import TaskMemory
 from .model import Bailian, Response
 from .routes import route
 from .runner import finish
 from .session import SessionMemory
-from .skills import WATER, SkillExecutor
 from .strategy import batch_request, read_strategy
 from .tasks import Task, parse_task, targets
-from .world import Farm
 
 MAX_PLANS = 3
 

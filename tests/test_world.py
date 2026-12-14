@@ -2,9 +2,9 @@ import json
 import unittest
 from dataclasses import replace
 
-from agent.world import Farm
+from game.farm import Farm
+from game.models import Goal, Observation
 from runtime.errors import StopRun
-from watering.evaluator import Goal, Observation
 
 
 class FarmTests(unittest.TestCase):

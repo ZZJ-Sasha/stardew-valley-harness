@@ -3,13 +3,14 @@
 import re
 from dataclasses import dataclass
 
+from agent.production_plan import parse_production
+from game.constants import SEEDS
+from game.farm import Farm
+from game.world import CLOSE, World
 from runtime.errors import StopRun
 
-from .navigation import CLOSE, World
 from .production import ProductionTask, max_batch
-from .production_plan import _SEEDS, parse_production
 from .tasks import _number
-from .world import Farm
 
 _SHOP = r"(?:皮埃尔(?:的)?(?:杂货店|商店)?|杂货店|商店)"
 _NUMBER = r"[零一二两三四五六七八九十百0-9]+"
@@ -77,7 +78,7 @@ def parse_journey(text: str) -> JourneyTask:
         count = _number(number)
         if not count or no_buy:
             raise StopRun("请明确要新增购买的种子数量。")
-        seed = _SEEDS[crop]
+        seed = SEEDS[crop]
         if grow is None:
             return JourneyTask("buy", seed, count, cap, extra=bool(extra))
         if not grow:

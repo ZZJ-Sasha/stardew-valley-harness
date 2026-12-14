@@ -2,14 +2,11 @@
 
 from dataclasses import dataclass
 
+from game.constants import OBSTACLES, PLANT, PLOT, PRODUCE, TILL, WATER, WATERING_CAN
+from game.farm import Farm
+from game.models import Observation
 from runtime.errors import StopRun
-from watering.evaluator import OBSTACLES, PRODUCE, WATERING_CAN, Observation
 
-from .world import _TILES, Farm
-
-TILL = "till_soil"
-PLANT = "plant_seed"
-WATER = "water_crop"
 TOOLS = {
     "clear_weeds": "Scythe", "clear_twig": "Axe", "clear_stone": "Pickaxe",
     TILL: "Hoe", WATER: WATERING_CAN,
@@ -29,14 +26,14 @@ class ProductionTask:
 
     def jobs(self, farm: Farm) -> dict[str, list[str]]:
         state = farm.state
-        if not state.v5 or state.land.keys() != _TILES.keys():
+        if not state.v5 or state.land.keys() != PLOT.keys():
             raise StopRun("生产任务需要 Agent V5 或 V6 的完整地块观察。")
         if self.mode not in ("grow", "plant", "clear", "till"):
             raise StopRun("请明确指定本次生产操作。")
         if self.mode in ("grow", "plant") and self.seed not in PRODUCE:
             raise StopRun("请指定防风草或羽衣甘蓝。")
         jobs = {}
-        for name, position in _TILES.items():
+        for name, position in PLOT.items():
             if ((self.scope != "all" and name[0] != self.scope)
                     or (self.ids and name not in self.ids) or name in farm.unreachable):
                 continue

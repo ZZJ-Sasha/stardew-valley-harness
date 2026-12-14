@@ -4,18 +4,20 @@ import argparse
 import sys
 from functools import partial
 
+from game.adapter import AdapterError, StarDojoAdapter
+from game.constants import JOURNEY_ID, SAMPLE_PLAYERS
+from game.models import Goal
+from game.observation import inspect
 from runtime import paths
 from runtime.errors import StopRun
 from runtime.lock import game_lock
 from runtime.paths import GAME, JOURNEY_SAVE, MIXED_SAVE, MOD, PRODUCTION_SAVE, SAVE
 from runtime.recorder import Recorder
-from watering.adapter import AdapterError, StarDojoAdapter
-from watering.evaluator import JOURNEY_ID, SAMPLE_PLAYERS, Goal, inspect
 from watering.harness import Harness
 
 
 def journey_summary(raw: dict) -> str:
-    from agent.navigation import inspect_world
+    from game.world import inspect_world
     world = inspect_world(raw)
     return (f"Agent V6 · {world.location} {world.position} · {world.time // 100:02}:{world.time % 100:02}"
             f" · 金币 {world.money} G · 防风草 {world.seeds['472']} 颗 · 羽衣甘蓝 {world.seeds['477']} 颗"
@@ -78,7 +80,7 @@ def observe(adapter: StarDojoAdapter) -> None:
     print(f"[农场] {len(state.crops)} 株存活，{sum(not wet for _, wet in state.crops.values())} 株未浇水")
     print(f"[记录] {log.directory}")
     if state.v4:
-        from agent.world import Farm
+        from game.farm import Farm
         print(f"[分类] {Farm(state).survey()}")
         if state.v5:
             from agent.production_runner import land_report

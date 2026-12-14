@@ -11,14 +11,14 @@ from unittest.mock import Mock, call, patch
 from agent.journey import JourneyRunner
 from agent.journey_memory import JourneyMemory
 from agent.model import Bailian
-from agent.navigation import inspect_world
+from game.adapter import RequestTimeout, StarDojoAdapter
+from game.world import inspect_world
 from runtime.errors import StopRun
 from runtime.recorder import Recorder
 from runtime.replay import replay
 from tests.test_land_skills import ProductionFarm
 from tests.test_navigation import SimTravel
 from tests.test_production_runner import AUTO, LOWER, reply
-from watering.adapter import RequestTimeout, StarDojoAdapter
 
 
 class JourneyFarm(ProductionFarm, SimTravel):

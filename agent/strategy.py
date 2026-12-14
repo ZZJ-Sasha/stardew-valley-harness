@@ -3,11 +3,11 @@
 import json
 from dataclasses import asdict, dataclass
 
+from game.farm import Farm
 from runtime.errors import StopRun
 
 from .model import MODEL, Response
 from .tasks import STRATEGIES, Task
-from .world import Farm
 
 SYSTEM = """你是星露谷样例农田的浇水规划员。一次为整批作物规划，不发坐标或逐株指令。
 只允许在 Farm 浇水。A 为上排，B 为下排，编号从左到右。遵守用户的行、数量和资源限制。

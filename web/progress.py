@@ -4,8 +4,8 @@ from time import monotonic
 from uuid import uuid4
 
 from agent.navigation import route
+from game.adapter import AdapterError
 from runtime.errors import StopRun
-from watering.adapter import AdapterError
 
 PLACES = {"Farm": "农场", "BusStop": "公交站", "Town": "鹈鹕镇", "SeedShop": "皮埃尔杂货店"}
 ACTIONS = {"clear_tile": "清理杂物", "till_soil": "锄地", "plant_seed": "播种", "water_crop": "浇水",

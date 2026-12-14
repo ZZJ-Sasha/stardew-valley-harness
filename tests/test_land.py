@@ -1,9 +1,9 @@
 from unittest import TestCase
 
+from game.observation import inspect
 from runtime.errors import StopRun
 from runtime.recorder import _summary
 from tests.v5_fixture import frame5
-from watering.evaluator import inspect
 
 
 class LandTests(TestCase):

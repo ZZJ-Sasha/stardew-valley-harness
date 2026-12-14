@@ -177,11 +177,11 @@ def scenario(browser, game, folder, *, width=375):
 
 def live_care(browser, folder):
     """通过实际 HTTP 和游戏回读确认 V6 一键打理，再无保存重载。"""
+    from game.adapter import StarDojoAdapter
+    from game.observation import inspect
     from runtime.lock import game_lock
     from tests import live_v6
     from tests.live_panel import check, exit_sample
-    from watering.adapter import StarDojoAdapter
-    from watering.evaluator import inspect
 
     game = StarDojoAdapter()
     with game_lock():

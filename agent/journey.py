@@ -5,16 +5,17 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable
 
+from agent.navigation import Travel, route
+from game.farm import Farm
+from game.observation import inspect
+from game.world import CLOSE, OPEN, World, inspect_world
 from runtime.errors import StopRun
-from watering.evaluator import inspect
 
 from .journey_memory import Journey, JourneyMemory, field_signature, resources
 from .journey_plan import Budget, JourneyTask, budget, parse_journey
-from .navigation import CLOSE, OPEN, Travel, World, inspect_world, route
 from .production import unavailable
 from .production_memory import Checkpoint
 from .production_runner import ITEMS, ProductionRunner, describe, land_report, remaining
-from .world import Farm
 
 
 @dataclass(frozen=True)

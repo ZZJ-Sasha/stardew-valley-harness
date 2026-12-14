@@ -1,11 +1,11 @@
 """只排列本次任务锁定的作物，实际寻路和可达性由游戏判定。"""
 
+from game.farm import Farm
+from game.geometry import manhattan, nearby_approaches
+from game.models import Goal, Point
 from runtime.errors import StopRun
-from watering.evaluator import Goal, Point
-from watering.policy import manhattan, nearby_approaches
 
 from .tasks import STRATEGIES
-from .world import Farm
 
 
 def _distance(position: Point, goal: Goal) -> tuple[int, int, int, int]:

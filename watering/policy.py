@@ -2,23 +2,16 @@
 
 from dataclasses import dataclass
 
+from game.constants import WATERING_CAN
+from game.geometry import nearby_approaches
+from game.models import Goal, Observation
 from runtime.errors import StopRun, Unreachable
-from watering.evaluator import WATERING_CAN, Goal, Observation, Point
 
 
 @dataclass(frozen=True)
 class Action:
     name: str
     args: tuple[int, ...] = ()
-
-
-def manhattan(a: Point, b: Point) -> int:
-    return abs(a[0] - b[0]) + abs(a[1] - b[1])
-
-
-def nearby_approaches(goal: Goal, position: Point) -> list[Point]:
-    # 稳定排序，同距离保留 Goal.approaches 的上、右、下、左顺序。
-    return sorted(goal.approaches(), key=lambda tile: manhattan(position, tile))
 
 
 def decide(goal: Goal, observation: Observation, history: list[Action]) -> Action:

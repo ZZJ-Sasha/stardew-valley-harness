@@ -10,15 +10,16 @@ from itertools import groupby
 from pathlib import Path
 from unittest.mock import patch
 
-from agent.navigation import inspect_world
+from game.adapter import AdapterError, StarDojoAdapter
+from game.constants import JOURNEY_ID
+from game.observation import inspect, parse_point
+from game.world import inspect_world
 from runtime.errors import StopRun
 from runtime.lock import game_lock
 from runtime.paths import JOURNEY_SAVE, ROOT, RUNS
 from runtime.recorder import Recorder
 from tests.live_v3 import TILES, valid_png
 from tests.live_v5 import BARE, DEBRIS, LOWER, TILLED, UPPER, crops, expected_steps, fields, seeds
-from watering.adapter import AdapterError, StarDojoAdapter
-from watering.evaluator import JOURNEY_ID, _point, inspect
 
 OUT = ("Farm", "BusStop", "Town", "SeedShop")
 BACK = OUT[::-1]
@@ -65,7 +66,7 @@ def check_initial(raw: dict) -> None:
     if set(existing) != TILES.keys() - LOWER - UPPER:
         raise StopRun("V6 实验田的已有作物范围有误。")
     for name, tile in fields(raw).items():
-        if (_point(tile["position"]) != TILES[name]
+        if (parse_point(tile["position"]) != TILES[name]
                 or (tile["obstacle"], tile["obstacle_id"]) != DEBRIS.get(name, (None, None))
                 or tile["tillable"] != (name in BARE) or tile["plantable"] != (name in TILLED)
                 or tile["tilled"] != (name in TILLED or name in existing)

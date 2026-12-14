@@ -5,19 +5,21 @@ from contextlib import closing
 from dataclasses import asdict, replace
 from time import monotonic
 
+from agent.production import ProductionTask, cost, max_batch, unavailable
+from game.adapter import AdapterError, StarDojoAdapter
+from game.constants import PLANT, WATER
+from game.farm import Farm
+from game.models import Goal, Observation
+from game.observation import inspect
 from runtime.errors import StopRun, Unreachable
 from runtime.recorder import Recorder
-from watering.adapter import AdapterError, StarDojoAdapter
-from watering.evaluator import Goal, Observation, inspect
 
 from .batch import MAX_PLANS
 from .model import Bailian, Response
-from .production import PLANT, WATER, ProductionTask, cost, max_batch, unavailable
 from .production_memory import Checkpoint, ProductionMemory
 from .production_plan import parse_production, request, validate
 from .runner import finish
 from .skills import SkillExecutor, Unavailable
-from .world import Farm
 
 LABELS = {"clear_weeds": "清杂草", "clear_twig": "清树枝", "clear_stone": "清石块",
           "till_soil": "锄地", PLANT: "播种", WATER: "浇水"}

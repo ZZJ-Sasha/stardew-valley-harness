@@ -7,12 +7,15 @@ from dataclasses import asdict, dataclass
 from hashlib import sha256
 from pathlib import Path
 
+from agent.navigation import route
+from agent.production import ProductionTask
+from game.constants import PLANT
+from game.models import Observation
+from game.observation import inspect
+from game.world import inspect_world
 from runtime.errors import StopRun
-from watering.evaluator import Observation, inspect
 
 from .journey_plan import parse_journey
-from .navigation import inspect_world, route
-from .production import PLANT, ProductionTask
 from .production_memory import Checkpoint, _check_progress
 
 

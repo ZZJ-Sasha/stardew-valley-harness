@@ -4,11 +4,14 @@ from contextlib import closing
 from dataclasses import asdict, replace
 from time import monotonic
 
+from agent.skills import SkillExecutor, Unavailable
+from game.adapter import AdapterError, StarDojoAdapter
+from game.constants import GRAB, SCYTHE, WATER
+from game.farm import Farm
+from game.observation import inspect
 from runtime.errors import StopRun, Unreachable
 from runtime.recorder import Recorder
 from runtime.replay import format_plan, format_skill, format_work
-from watering.adapter import AdapterError, StarDojoAdapter
-from watering.evaluator import inspect
 
 from .batch import MAX_PLANS
 from .care import CareTask, parse_care
@@ -17,8 +20,6 @@ from .choices import Chooser, select
 from .model import Bailian, Response
 from .runner import finish
 from .session import SessionMemory
-from .skills import GRAB, SCYTHE, WATER, SkillExecutor, Unavailable
-from .world import Farm
 
 LABEL = {GRAB: "手摘", SCYTHE: "镰刀采收", WATER: "浇水"}
 

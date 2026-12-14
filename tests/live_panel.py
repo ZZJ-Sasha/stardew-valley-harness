@@ -9,14 +9,15 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-from agent.navigation import inspect_world
+from game.adapter import AdapterError, StarDojoAdapter
+from game.constants import JOURNEY_ID
+from game.observation import inspect
+from game.world import inspect_world
 from runtime.errors import StopRun
 from runtime.lock import game_lock
 from runtime.paths import RUNS
 from runtime.recorder import Recorder
 from tests import live_v4, live_v6
-from watering.adapter import AdapterError, StarDojoAdapter
-from watering.evaluator import JOURNEY_ID, inspect
 
 ORIGIN = "http://127.0.0.1:10784"
 AUTO = live_v6.CASES["auto"]

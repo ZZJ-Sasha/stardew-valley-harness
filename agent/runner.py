@@ -3,16 +3,16 @@
 from dataclasses import asdict
 from time import monotonic
 
+from game.adapter import AdapterError, StarDojoAdapter
+from game.farm import Farm
+from game.observation import inspect
 from runtime.errors import StopRun, Unreachable
 from runtime.recorder import Recorder
-from watering.adapter import AdapterError, StarDojoAdapter
-from watering.evaluator import inspect
 from watering.harness import Harness
 
 from .memory import TaskMemory
 from .model import Bailian, Response
 from .planner import parse, request_for
-from .world import Farm
 
 MAX_CALLS = 10
 

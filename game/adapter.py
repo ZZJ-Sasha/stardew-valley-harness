@@ -4,7 +4,7 @@ import json
 import socket
 import time
 
-from .evaluator import OBSTACLES, PRODUCE
+from game.constants import OBSTACLES, PRODUCE
 
 
 class AdapterError(Exception):

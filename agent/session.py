@@ -8,11 +8,12 @@ from contextlib import closing
 from hashlib import sha256
 from pathlib import Path
 
+from game.constants import PLOT, PRODUCE, SAMPLE_PLAYERS
+from game.models import Observation
+from game.observation import inspect, parse_point
 from runtime.errors import StopRun
-from watering.evaluator import PRODUCE, SAMPLE_PLAYERS, Observation, _point, inspect
 
 from .tasks import STRATEGIES
-from .world import _TILES
 
 
 def _fingerprint(raw: dict, care: dict | None = None) -> tuple[str, int]:
@@ -24,7 +25,7 @@ def _fingerprint(raw: dict, care: dict | None = None) -> tuple[str, int]:
             or raw.get("WorldReady", True) is not True or raw.get("Multiplayer", False) is not False
             or raw["Player"].get("Name", name) != name):
         raise ValueError
-    crops = sorted((*_point(c["position"]), c["id"], c["isDead"], c["isWatered"])
+    crops = sorted((*parse_point(c["position"]), c["id"], c["isDead"], c["isWatered"])
                    for c in raw["Crops"])
     state = [raw["SaveId"], raw["Player"]["Location"], game["Year"], game["Season"],
              game["DayOfMonth"], crops]
@@ -45,7 +46,7 @@ def _care_state(state: Observation, plan: dict, done: list[dict], wet: set[str])
     gained = Counter()
     for result in done:
         target, skill, delta = result["target"], result["skill"], result["inventory_delta"]
-        tile = _TILES[target]
+        tile = PLOT[target]
         if (set(result) != {"target", "skill", "result", "inventory_delta"}
                 or result["result"] != "success" or not isinstance(delta, dict)):
             raise ValueError
@@ -73,7 +74,7 @@ def _checked_signature(raw: dict, entry: dict) -> tuple[str, int]:
     # 旧日志和 SQLite 一律当作外部输入，不能把 V4 的逐格结果当成 V3 的浇水编号。
     state = inspect(raw)
     task, plan, done = entry["task"], entry["strategy"], entry["completed"]
-    wet = {name for name, tile in _TILES.items() if tile in state.crops and state.crops[tile][1]}
+    wet = {name for name, tile in PLOT.items() if tile in state.crops and state.crops[tile][1]}
     scope, qty = plan["scope"], plan["quantity"]
     fields = {"task", "strategy", "completed", "run_id"}
     care = type(entry.get("version")) is int and entry["version"] == 4
@@ -86,7 +87,7 @@ def _checked_signature(raw: dict, entry: dict) -> tuple[str, int]:
             or (qty is not None and (type(qty) is not int or not len(done) <= qty <= 16))):
         raise ValueError
     names = {d["target"] for d in done} if care else set(done)
-    if (len(names) != len(done) or not names <= _TILES.keys()
+    if (len(names) != len(done) or not names <= PLOT.keys()
             or (scope != "all" and any(n[0] != scope for n in names))):
         raise ValueError
     content = json.dumps(entry, ensure_ascii=False, allow_nan=False).lower()
@@ -165,7 +166,7 @@ class SessionMemory:
                 game, player = raw["GameState"], raw["Player"]
                 world = {"save_id": raw["SaveId"], "map": player["Location"],
                          "game_day": [game["Year"], game["Season"], game["DayOfMonth"]],
-                         "last_position": _point(player["Position"]), "water_left": raw.get("WaterLeft"),
+                         "last_position": parse_point(player["Position"]), "water_left": raw.get("WaterLeft"),
                          "stamina": player["Stamina"]}
                 db.execute("INSERT INTO sessions (signature, clock, context, world) VALUES (?, ?, ?, ?)",
                            (signature, clock, json.dumps(entry, ensure_ascii=False), json.dumps(world)))

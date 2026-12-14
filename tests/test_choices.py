@@ -6,9 +6,9 @@ from unittest.mock import Mock, patch
 
 from agent.choices import offer
 from agent.tasks import Task, parse_task, targets
-from agent.world import Farm
+from game.farm import Farm
+from game.models import Observation
 from runtime.recorder import Recorder
-from watering.evaluator import Observation
 
 
 def farm(wet):

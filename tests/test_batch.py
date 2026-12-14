@@ -9,12 +9,12 @@ from unittest.mock import Mock, call, patch
 from agent.batch import BatchRunner
 from agent.model import Bailian, Response
 from agent.session import SessionMemory
+from game.adapter import AdapterError, RequestTimeout, StarDojoAdapter
+from game.observation import inspect
 from runtime.errors import StopRun
 from runtime.recorder import Recorder
 from tests.live_v3 import CASES, verify
 from tests.test_runner import SimFarm
-from watering.adapter import AdapterError, RequestTimeout, StarDojoAdapter
-from watering.evaluator import inspect
 
 
 def reply(request, **overrides):

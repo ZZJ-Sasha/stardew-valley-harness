@@ -4,11 +4,12 @@ from copy import deepcopy
 from unittest import TestCase
 from unittest.mock import Mock, call, patch
 
-from agent.navigation import Travel, inspect_world, route
+from agent.navigation import Travel, route
+from game.adapter import AdapterError, RequestTimeout, StarDojoAdapter
+from game.world import inspect_world
 from runtime.errors import StopRun
 from runtime.recorder import Recorder
 from tests.v5_fixture import frame5
-from watering.adapter import AdapterError, RequestTimeout, StarDojoAdapter
 
 
 def frame6():

@@ -4,11 +4,11 @@ from unittest import TestCase
 
 from agent.production import ProductionTask
 from agent.production_plan import parse_production, request, validate
-from agent.world import Farm
+from game.farm import Farm
+from game.observation import inspect
 from runtime.errors import StopRun
 from tests.test_planner import answer
 from tests.v5_fixture import frame5
-from watering.evaluator import inspect
 
 
 class ProductionIntentTests(TestCase):

@@ -3,10 +3,10 @@
 import unittest
 from unittest.mock import Mock, call, patch
 
+from game.adapter import AdapterError, RequestTimeout, StarDojoAdapter
+from game.observation import inspect
 from runtime.errors import StopRun
 from runtime.recorder import Recorder
-from watering.adapter import AdapterError, RequestTimeout, StarDojoAdapter
-from watering.evaluator import inspect
 from watering.harness import Harness
 from watering.policy import Action, decide
 

@@ -3,15 +3,14 @@
 import json
 from dataclasses import dataclass
 
+from game.constants import WATER, WATERING_CAN
+from game.farm import Farm
 from runtime.errors import StopRun
-from watering.evaluator import WATERING_CAN
 
 from .care import SKILLS, CareTask
 from .model import MODEL, Response
 from .routes import route
-from .skills import WATER
 from .tasks import STRATEGIES
-from .world import Farm
 
 SYSTEM = """你是实验农场的任务规划员。只规划用户要求的目标，禁止其他操作。
 eligible 是已经过范围、成熟度、工具和资源校验的待办。把每个非空技能及其全部编号原样分组写入 tasks，

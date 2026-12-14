@@ -1,7 +1,7 @@
 """与 V5 实验档匹配的原始观察，地表与作物分别上报。"""
 
+from game.constants import PLOT, PRODUCTION_ID
 from tests.test_farm_state import mixed_frame
-from watering.evaluator import PLOT, PRODUCTION_ID
 
 
 def frame5():

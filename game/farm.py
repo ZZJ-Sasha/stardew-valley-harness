@@ -2,11 +2,11 @@
 
 from dataclasses import dataclass
 
+from game.constants import PLOT, PRODUCE
+from game.models import Goal, Observation
 from runtime.errors import StopRun
-from watering.evaluator import PLOT, PRODUCE, Goal, Observation
 
 # 编号绑定绝对格坐标。即使观察顺序改变、缺株或部分已浇水，A6 始终是 (64, 18)。
-_TILES = PLOT
 _FACING = ("up", "right", "down", "left")
 
 
@@ -20,12 +20,12 @@ class Farm:
     def dry(self) -> tuple[str, ...]:
         """保留不可达的干株，避免漏浇时误判任务完成。"""
         crops = self.state.crops
-        return tuple(name for name, tile in _TILES.items() if tile in crops and not crops[tile][1])
+        return tuple(name for name, tile in PLOT.items() if tile in crops and not crops[tile][1])
 
     def goal(self, name: str, *, require_dry: bool = True) -> Goal:
-        if not isinstance(name, str) or name not in _TILES:
+        if not isinstance(name, str) or name not in PLOT:
             raise StopRun("目标编号超出实验农田范围。")
-        tile = _TILES[name]
+        tile = PLOT[name]
         if tile not in self.state.crops:
             raise StopRun(f"{name} 没有存活的作物。")
         seed, watered = self.state.crops[tile]
@@ -40,7 +40,7 @@ class Farm:
             raise StopRun("收获与综合检查需要 V4 实验插件。")
         groups = {key: [] for key in ("harvest_crop", "harvest_with_scythe", "water_crop",
                                       "healthy", "empty", "dead")}
-        for name, tile in _TILES.items():
+        for name, tile in PLOT.items():
             detail = self.state.details.get(tile)
             if not detail:
                 key = "dead" if tile in self.state.dead else "empty"
@@ -59,7 +59,7 @@ class Farm:
         state = self.state
         x, y = state.position
         crops = []
-        for name, tile in _TILES.items():
+        for name, tile in PLOT.items():
             if tile not in state.crops:
                 continue
             seed, watered = state.crops[tile]
