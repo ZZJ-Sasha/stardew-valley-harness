@@ -86,8 +86,10 @@ def parse(response: Response, number: int, candidates: list[str]) -> Decision:
 def check_instruction(task: str, intent: Intent) -> None:
     """用用户指令中的明确边界约束模型，不让模型自行增量或颠倒方向。"""
     text = re.sub(r"\s+", "", task)
-    if "浇" not in text or re.search(r"不要|别浇|不浇|除外|跳过|采收|收获|买|卖|播种|砍|镇上", text):
+    if "浇" not in text or re.search(r"禁止|取消|别浇|不|勿|除外|跳过|采收|收获|买|卖|播种|砍|镇上|最远", text):
         raise StopRun("暂时只支持单一的正向浇水任务，请明确数量和范围。")
+    if re.search(r"[0-9一二两三四五六七八九十][.．点到至~～－—/-]|半|第(?![一二12][排行])", text):
+        raise StopRun("只支持上、下两排和明确的整数数量。")
     counts = re.findall(r"([0-9零一二两三四五六七八九十百]+)(?:株|棵|颗|个|格)", text)
     chinese = dict(zip("一二三四五两", (1, 2, 3, 4, 5, 2)))
     if len(counts) != 1 or counts[0] not in (*chinese, "1", "2", "3", "4", "5"):
@@ -99,7 +101,8 @@ def check_instruction(task: str, intent: Intent) -> None:
             if re.search(pattern, text)]
     priorities = [p for p, word in (("left", "左"), ("right", "右"), ("nearest", "近"))
                   if word in text]
-    if (rows and rows != [intent.row]) or (priorities and priorities != [intent.priority]):
+    if ((rows and rows != [intent.row]) or (priorities and priorities != [intent.priority])
+            or (not rows and "近" in text and intent.row != "any")):
         raise StopRun("模型理解的排或方向与指令不符。")
 
 

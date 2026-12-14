@@ -51,6 +51,12 @@ class PlannerTests(TestCase):
             with self.subTest(task=task), self.assertRaises(StopRun):
                 check_instruction(task, Intent(3, "A", "right"))
 
+    def test_unsupported_boundaries_and_tie_breaking(self):
+        for text in ("禁止浇上排最右三株", "给第三排浇三株", "给上排1.5株浇水", "浇2到5株"):
+            with self.assertRaises(StopRun):
+                check_instruction(text, Intent(5 if "5" in text else 3, "A", "right"))
+        self.assertEqual(target_pool(sample(), Intent(2, "any", "nearest")), ["A6", "A5"])
+
     def test_do_not_replace_wet_targets(self):
         farm = sample()
         farm.state.crops[67, 18] = ("472", True)
