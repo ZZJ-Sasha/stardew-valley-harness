@@ -325,8 +325,9 @@ async function sync(force=false) {
       running();
       return;
     }
+    const reconnecting = page === "offline";
     const finished = current && current.id !== lastSeen;
-    if (!finished && !force && (page !== "home" || Date.now()-stateAt < (scene.ready ? 15000 : 3500))) return;
+    if (!finished && !force && !reconnecting && (page !== "home" || Date.now()-stateAt < (scene.ready ? 15000 : 3500))) return;
     const next = await api("state");
     if (revision !== start || (busy && !force)) return;
     // 读档变化会清空服务端的历史结果。
@@ -336,22 +337,25 @@ async function sync(force=false) {
     scene = next;
     stateAt = Date.now();
     task = current;
+    if (reconnecting) notice();
     header();
     if (active(current)) return running();
     if (finished && current && scene.ready) {
       lastSeen = current.id;
       result();
-    } else if (force || page === "running" || (changed && page === "home" &&
+    } else if (force || reconnecting || page === "running" || (changed && page === "home" &&
               !$("#command")?.contains(document.activeElement) && !$("#more:not([hidden])"))) {
       home();
     }
   } catch (e) {
+    if (revision !== start || (busy && !force)) return;
     notice(e.message);
     $("#link").className = "";
     $("#link").textContent = "连接中断";
-    if (page === "loading") {
-      scene = {ready:false,message:"请检查面板启动窗口。"};
-      home();
+    if (page !== "offline") {
+      // 不再显示失联前的报价。恢复时只读回任务和现场，不重发操作。
+      draft = null;
+      show('<div class="stack center"><h2>正在重新连接</h2><p>已开始的任务可能仍在执行。</p></div>', "offline");
     }
   } finally {
     checking = false;

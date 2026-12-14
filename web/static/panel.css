@@ -143,7 +143,7 @@ input::placeholder { color: #83775e }
 p,.muted { color: var(--muted); font-size: .9rem; overflow-wrap: anywhere }
 #notice,.banner { padding: 12px 14px; margin-top: 14px; background: #fff0d5; color: #864415; border-radius: 11px; font-size: .9rem }
 .banner { gap: 12px; justify-content: space-between; color: var(--green); background: #eef1d8 }
-.banner button { flex: none; border-color: #b4c398; color: var(--green); padding: 6px 10px }
+.banner button { flex: none; width: auto; border-color: #b4c398; color: var(--green); padding: 6px 10px }
 .stack { display: grid; gap: 14px; margin-top: 18px }
 .stack .plain { justify-content: center }
 .stack-title { gap: 10px; min-height: 44px }

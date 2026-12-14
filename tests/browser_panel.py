@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from playwright.sync_api import expect, sync_playwright
 
 from agent.runners import care, production, watering
+from tests.pixel_farm import PixelFarm
 from tests.test_batch import reply as water_reply
 from tests.test_care_runner import MixedFarm
 from tests.test_care_runner import reply as care_reply
@@ -59,6 +60,29 @@ def scenario(browser, game, folder, *, width=375):
 
         page.goto(ORIGIN)
         expect(page.get_by_text("今天的农场")).to_be_visible()
+        if isinstance(game, PixelFarm):
+            page.get_by_text("帮我打理农场").click()
+            expect(page.get_by_text("打理完成")).to_be_visible()
+            click("返回首页")
+            banner = page.locator(".banner")
+            expect(banner).to_be_visible()
+            for w in (375, 448):
+                page.set_viewport_size({"width": w, "height": 844})
+                assert banner.evaluate("(b) => b.scrollWidth <= b.clientWidth"), "去种植按钮挤出提示栏"
+                shot(f"after-care-{w}")
+            click("去种植")
+            purchase = page.get_by_text("补买并种植 5 格 · 60 金")
+            expect(purchase).to_be_visible()
+            page.route("**/api/tasks/current", lambda route: route.abort())
+            expect(page.get_by_text("正在重新连接")).to_be_visible()
+            expect(purchase).to_have_count(0)
+            page.unroute("**/api/tasks/current")
+            expect(page.get_by_text("今天的农场")).to_be_visible()
+            expect(page.locator("#link")).to_have_text("已连接")
+            expect(page.locator("#notice")).to_be_hidden()
+            assert game.player["Money"] == 500
+            return
+
         if isinstance(game, MixedFarm):
             page.get_by_text("帮我打理农场").click()
             expect(page.get_by_text("打理完成")).to_be_visible()
@@ -239,6 +263,7 @@ def main():
                 live_care(browser, folder)
             else:
                 scenario(browser, JourneyFarm(), folder)
+                scenario(browser, PixelFarm(0), folder, width=448)
                 scenario(browser, MixedFarm(), folder)
                 scenario(browser, SimFarm(), folder)
         finally:
