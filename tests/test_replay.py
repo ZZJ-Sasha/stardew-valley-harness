@@ -61,6 +61,22 @@ class ReplayTests(unittest.TestCase):
         self.assertIn("未完成", output)
         self.assertNotIn("成功", output)
 
+    def test_batch_menu_and_route_are_readable(self):
+        self.write(
+            dict(event="task_start", mode="agent", version=3, task="继续"),
+            dict(event="resume", source="old-run", strategy={"strategy": "right_to_left"}),
+            dict(event="options", choices=["浇上排剩余三株", "结束任务"], selected=1),
+            dict(event="strategy", round=1, strategy="right_to_left", reason="沿用方向"),
+            dict(event="route", targets=["A3", "A2", "A1"]),
+            dict(event="progress", completed=["A3"], quantity=3, stamina=222, water_left=26),
+            dict(event="survey", wet=["A3"], dry=["A2", "A1"], stamina=222, water_left=26),
+            dict(event="task_end", status="stopped", reason="中断", completed=["A3"],
+                 calls=1, **self.usage),
+        )
+        output = self.output()
+        for item in ("old-run", "用户选择", "沿用方向", "A3 → A2 → A1", "水 26", "体力 222", "中断"):
+            self.assertIn(item, output)
+
     def test_v1_actions_and_screenshot(self):
         image = self.run / "0001.png"
         image.touch()

@@ -43,6 +43,22 @@ def _render(entry: dict, directory: Path) -> str:
     event = entry["event"]
     if event == "task_start":
         return f"[任务] {entry['task']} · {entry['mode']}"
+    if event == "survey":
+        return (f"[盘点] 已浇 {len(entry['wet'])}，未浇 {len(entry['dry'])} · "
+                f"水 {entry['water_left']} · 体力 {entry['stamina']}\n[未浇] {' '.join(entry['dry']) or '无'}")
+    if event == "options":
+        labels = [f"{i}. {text}" for i, text in enumerate(entry["choices"], 1)]
+        return "\n".join([*labels, f"[用户选择] {entry['selected'] or '未选择'}"])
+    if event == "resume":
+        return f"[延续] {entry['source']} · 上一批方向 {entry['strategy']['strategy']}"
+    if event == "scope":
+        return f"[范围] 待选 {' '.join(entry['dry'])} · 原本已湿 {' '.join(entry['satisfied']) or '无'}"
+    if event == "strategy":
+        return f"[第 {entry['round']} 次规划] {entry['strategy']} · {entry['reason']}"
+    if event == "route":
+        return "[路线] " + " → ".join(entry["targets"])
+    if event == "unreachable":
+        return f"[不可达] {entry['target']}"
     if event == "model_request":
         if not isinstance(entry["request"], dict):
             raise ValueError
@@ -57,7 +73,9 @@ def _render(entry: dict, directory: Path) -> str:
         return (f"[决策] {entry['action']} · 目标 {entry['target']} · 数量 {entry['quantity']}"
                 f"\n[理由] {entry['reason']}")
     if event == "progress":
-        return f"[进度] 已浇 {', '.join(entry['completed'])} · 目标数量 {entry['quantity']}"
+        resources = (f" · 水 {entry['water_left']} · 体力 {entry['stamina']}"
+                     if "water_left" in entry else "")
+        return f"[进度] 已浇 {', '.join(entry['completed'])} · 目标数量 {entry['quantity']}{resources}"
     if event == "start":
         return f"[单株任务] 目标格 {entry['goal']['tile']}"
     if event == "snapshot":

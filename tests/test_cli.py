@@ -21,11 +21,11 @@ class CommandTests(TestCase):
             return main.main()
 
     def test_preview_and_live_routes_are_distinct(self):
-        with patch("agent.model.Bailian") as client, patch("agent.runner.AgentRunner") as runner:
+        with patch("agent.batch.BatchRunner") as runner:
             for command in ("plan", "agent"):
                 self.assertEqual(self.invoke(command, "浇两株"), 0)
                 runner.return_value.run.assert_called_with("浇两株", preview=command == "plan")
-            self.assertEqual(client.return_value.close.call_count, 2)
+            self.assertEqual(runner.call_count, 2)
 
     def test_replay_needs_no_game_or_model(self):
         with patch("main.StarDojoAdapter") as game, patch("agent.model.Bailian") as model, \
@@ -43,7 +43,10 @@ class CommandTests(TestCase):
             skill.assert_not_called()
 
     def test_v1_works_without_key(self):
-        with patch("agent.model.project_key", side_effect=StopRun("无密钥")), patch("main.Harness") as skill:
+        from tests.test_runner import SimFarm
+        with patch("agent.model.project_key", side_effect=StopRun("无密钥")), patch("main.Harness") as skill, \
+                patch("main.StarDojoAdapter", return_value=SimFarm()):
             self.assertEqual(self.invoke("water-one"), 0)
             skill.return_value.run.assert_called_once_with()
+            self.assertEqual(self.invoke("agent", "检查有没有漏浇"), 0)
             self.assertEqual(self.invoke("agent", "浇一株"), 1)

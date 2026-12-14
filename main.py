@@ -3,7 +3,7 @@
 import argparse
 import fcntl
 import sys
-from contextlib import closing, contextmanager
+from contextlib import contextmanager
 from pathlib import Path
 
 from watering.adapter import AdapterError, StarDojoAdapter
@@ -38,7 +38,7 @@ def doctor(adapter: StarDojoAdapter) -> None:
         print("[提示] 游戏尚未载入，请手动选择 Agent Farming。")
         return
     state = inspect(raw)
-    print(f"[插件] {'V2 动态目标' if state.v2 else 'V1 单株模式'}")
+    print(f"[插件] {'V2 动态目标，可用 V3 批量模式' if state.v2 else 'V1 单株模式'}")
     print(f"[就绪] Agent Farming · Farm {state.position}，角色{'正忙' if state.busy else '空闲'}")
 
 
@@ -57,7 +57,7 @@ def observe(adapter: StarDojoAdapter) -> None:
 
 @contextmanager
 def game_lock():
-    # V1 和 V2 共享同一个游戏实例，两个进程不能交错下发动作。
+    # 单株和批量任务共享同一个游戏实例，不能交错下发动作。
     RUNS.mkdir(exist_ok=True)
     with (RUNS / ".water-one.lock").open("a") as lock:
         try:
@@ -73,7 +73,7 @@ def command_line():
     commands.add_parser("doctor", help="检查本机安装及游戏连接")
     commands.add_parser("observe", help="读取样例农场状态和截图")
     commands.add_parser("water-one", help="按原有规则给 (64, 18) 浇水")
-    for name, help_text in (("plan", "只预览模型的第一步"), ("agent", "让模型逐株决策并执行")):
+    for name, help_text in (("plan", "只预览整批目标与资源预算"), ("agent", "检查农场或按策略连续浇水")):
         sub = commands.add_parser(name, help=help_text)
         sub.add_argument("task", help="中文浇水任务，例如“浇上排最右三株”")
     commands.add_parser("replay", help="离线回放本地轨迹").add_argument("run_id")
@@ -99,11 +99,10 @@ def main() -> int:
                 if args.command == "water-one":
                     Harness(adapter, log).run()
                 else:
-                    # 即使没配置百炼密钥，旧版规则模式和回放也可以独立运行。
-                    from agent.model import Bailian
-                    from agent.runner import AgentRunner
-                    with closing(Bailian()) as model:
-                        AgentRunner(adapter, model, log).run(args.task, preview=args.command == "plan")
+                    # 只读检查和已湿提示无需初始化百炼客户端。
+                    from agent.batch import BatchRunner
+                    from agent.choices import offer
+                    BatchRunner(adapter, None, log, offer=offer).run(args.task, preview=args.command == "plan")
         return 0
     except KeyboardInterrupt:
         print("[停止] 已中断，不再发送指令。", file=sys.stderr)
