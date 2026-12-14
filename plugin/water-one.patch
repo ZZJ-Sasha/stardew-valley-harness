@@ -1,5 +1,5 @@
 diff --git a/StardojoMod/ModEntry.cs b/StardojoMod/ModEntry.cs
-index c4cafc2..f280c07 100644
+index c4cafc2..ef66191 100644
 --- a/StardojoMod/ModEntry.cs
 +++ b/StardojoMod/ModEntry.cs
 @@ -13,7 +13,9 @@ using StardewValley.Tools;
@@ -30,7 +30,7 @@ index c4cafc2..f280c07 100644
  
              drawMethod = helper.Reflection.GetMethod(Game1.game1, "Draw", false);
  
-@@ -85,13 +85,16 @@ namespace observeSpaceTest
+@@ -85,13 +85,20 @@ namespace observeSpaceTest
  
              Task.Run(() => StartServer(port));
  
@@ -39,7 +39,11 @@ index c4cafc2..f280c07 100644
  
              // Hook into events
              helper.Events.GameLoop.DayStarted += OnDayStarted;
-+            helper.Events.GameLoop.ReturnedToTitle += (_, _) => RestoreFocusSetting();
++            helper.Events.GameLoop.ReturnedToTitle += (_, _) =>
++            {
++                ExperimentFarm.RequestedSave = null;
++                RestoreFocusSetting();
++            };
 +            helper.Events.GameLoop.Saving += (_, _) => RestoreFocusSetting();
              //helper.Events.Player.Warped += OnPlayerWarped;
              helper.Events.GameLoop.UpdateTicked += OnUpdateTicked;
@@ -48,7 +52,7 @@ index c4cafc2..f280c07 100644
              helper.Events.Input.ButtonPressed += this.OnButtonPressed;
              helper.ConsoleCommands.Add("give_tool_1", "give the player a tool", giveTool);
              helper.ConsoleCommands.Add("tp_1", "teleport the player", tpPlayer);
-@@ -127,7 +130,7 @@ namespace observeSpaceTest
+@@ -127,7 +134,7 @@ namespace observeSpaceTest
              helper.ConsoleCommands.Add("energy_1", "choose in a dialogue", energy);
  
  
@@ -57,7 +61,7 @@ index c4cafc2..f280c07 100644
          }
  
          private void energy(string command, string[] args)
-@@ -209,17 +212,7 @@ namespace observeSpaceTest
+@@ -209,17 +216,7 @@ namespace observeSpaceTest
                      Monitor.Log($"Received: {data}", LogLevel.Debug);
                      LogToFile($"Received: {data}");
  
@@ -76,7 +80,7 @@ index c4cafc2..f280c07 100644
                      object? returnValue = await HandleMessage(data);
                      if (returnValue is Byte[] returnedBytes)
                      {
-@@ -319,23 +312,65 @@ namespace observeSpaceTest
+@@ -319,23 +316,64 @@ namespace observeSpaceTest
              LogToFile($"Doing something on the main thread... message：{message}");
              object? res = null;
              var parts = message.Split('%');
@@ -85,13 +89,15 @@ index c4cafc2..f280c07 100644
 -            string[]? args = null;
 -            if (parts.Length > 1)
 +            string methodName = parts[0];
-+            if (methodName is not ("observe_v2" or "move" or "choose_item" or "turn" or "use" or "water_crop" or "exit_title" or "load_game_record"))
++            if (methodName is not ("observe_v2" or "move" or "choose_item" or "turn" or "use" or "water_crop"
++                or "harvest_crop" or "harvest_with_scythe" or "exit_title" or "load_game_record"))
 +                return "blocked";
 +
 +            if (methodName == "load_game_record")
              {
 -                args = parts.Skip(1).ToArray();
-+                if (message != "load_game_record%StarDojo_396780002" || Context.IsWorldReady || Game1.activeClickableMenu is not TitleMenu)
++                if (Context.IsWorldReady || Context.IsMultiplayer || Game1.activeClickableMenu is not TitleMenu
++                    || parts.Length != 2 || parts[1] is not (ExperimentFarm.Original or ExperimentFarm.Mixed))
 +                    return "blocked";
              }
 -            var method = typeof(ActionsAPI).GetMethod(methodName);
@@ -105,39 +111,36 @@ index c4cafc2..f280c07 100644
 +            else
 +            {
 +                // Check again on the game thread. Do not queue actions behind a menu or transition.
-+                if (!Context.IsWorldReady || Context.IsMultiplayer || Game1.uniqueIDForThisGame != 396780002
-+                    || Game1.player.Name != "Agent Farming" || Game1.currentLocation?.Name != "Farm"
++                if (!Context.IsWorldReady || !ExperimentFarm.IsAllowed() || Game1.currentLocation?.Name != "Farm"
 +                    || Game1.activeClickableMenu != null || Game1.eventUp || Game1.dialogueUp || Game1.paused
 +                    || Game1.fadeToBlack || Game1.player.UsingTool || !Game1.player.canMove)
 +                    return "blocked";
-+                if (methodName is "use" or "water_crop")
++                if (methodName is "use" or "water_crop" or "harvest_crop" or "harvest_with_scythe")
 +                {
-+                    // V1 的 use 仍只允许原来的固定目标。V2 必须明确指定样例中的一株作物。
-+                    var target = new Vector2(64, 18);
-+                    var seedId = "472";
-+                    if (methodName == "water_crop")
-+                    {
-+                        if (Game1.year != 1 || Game1.currentSeason != "spring" || Game1.dayOfMonth != 2
-+                            || Game1.currentLocation.GetWeather().Weather != "Sun"
-+                            || parts.Length != 4 || parts[1].Length != 2 || parts[2].Length != 2
-+                            || !int.TryParse(parts[1], out int x) || !int.TryParse(parts[2], out int y)
-+                            || !(y == 18 && x is >= 59 and <= 67 || y == 19 && x is >= 59 and <= 65)
-+                            || parts[3] != (x == 59 && y == 18 ? "477" : "472"))
-+                            return "blocked";
-+
-+                        target = new Vector2(x, y);
-+                        seedId = parts[3];
-+                        // 复用原生 use 动画及后台推进逻辑，只把当前选定的水壶交给游戏。
-+                        methodName = "use";
-+                        parts = new[] { methodName };
-+                    }
-+                    // 在执行这一帧复查朝向、作物和水量，拒绝过期指令或重复浇水。
-+                    if (Game1.player.CurrentTool is not WateringCan can || can.WaterLeft <= 0
-+                        || Game1.player.TilePoint.ToVector2() + Utility.DirectionsTileVectors[Game1.player.FacingDirection] != target
-+                        || !Game1.currentLocation.terrainFeatures.TryGetValue(target, out var tile)
-+                        || tile is not HoeDirt soil || soil.isWatered() || soil.crop == null
-+                        || soil.crop.dead.Value || soil.crop.netSeedIndex.Value != seedId)
++                    var soil = ExperimentFarm.Target(parts, out var tile);
++                    if (soil == null)
 +                        return "blocked";
++                    if (methodName is "harvest_crop" or "harvest_with_scythe")
++                    {
++                        try
++                        {
++                            if (!ExperimentFarm.TryHarvest(soil, tile, methodName == "harvest_with_scythe"))
++                                return "blocked";
++                            // 允许手摘动画或镰刀掉落物在后台完成，随后自动恢复失焦设置。
++                            AllowBackgroundTicks(7000);
++                            return "Message received";
++                        }
++                        catch (Exception ex)
++                        {
++                            Monitor.Log($"采收请求失败：{ex.Message}", LogLevel.Error);
++                            return "blocked";
++                        }
++                    }
++                    // 原来的 use 仍只允许固定目标，water_crop 继续支持给成熟作物浇水。
++                    if (Game1.player.CurrentTool is not WateringCan can || can.WaterLeft <= 0 || soil.isWatered())
++                        return "blocked";
++                    methodName = "use";
++                    parts = new[] { methodName };
 +                }
              }
 -            LogToFile($"waiting for ready, method name：{methodName}");
@@ -154,7 +157,7 @@ index c4cafc2..f280c07 100644
              if (method != null)
              {
                  try
-@@ -364,6 +399,7 @@ namespace observeSpaceTest
+@@ -364,6 +402,7 @@ namespace observeSpaceTest
                  {
                      Monitor.Log($"Error invoking method '{methodName}': {ex.Message}", LogLevel.Error);
                      LogToFile($"Error invoking method '{methodName}': {ex.Message}");
@@ -162,7 +165,7 @@ index c4cafc2..f280c07 100644
  
                  }
              }
-@@ -393,6 +429,7 @@ namespace observeSpaceTest
+@@ -393,6 +432,7 @@ namespace observeSpaceTest
              
          }
  
@@ -170,7 +173,7 @@ index c4cafc2..f280c07 100644
          private void getMousePos(string command, string[] args)
          {
              TestUtils.print_mouse_pos(this);
-@@ -418,6 +455,7 @@ namespace observeSpaceTest
+@@ -418,6 +458,7 @@ namespace observeSpaceTest
              }
          }
  
@@ -178,7 +181,7 @@ index c4cafc2..f280c07 100644
          private void LogToFile(string message)
          {
              try
-@@ -431,6 +469,7 @@ namespace observeSpaceTest
+@@ -431,6 +472,7 @@ namespace observeSpaceTest
              }
          }
  
@@ -186,7 +189,7 @@ index c4cafc2..f280c07 100644
          private void answerDialogue(string command, string[] args)
          {
              if (args.Length < 2)
-@@ -709,9 +748,12 @@ namespace observeSpaceTest
+@@ -709,9 +751,12 @@ namespace observeSpaceTest
  
          }
  
@@ -194,12 +197,12 @@ index c4cafc2..f280c07 100644
          private void OnDayStarted(object? sender, DayStartedEventArgs e)
          {
              Actions.recordDayStart();
-+            if (Game1.uniqueIDForThisGame == 396780002 && !Context.IsMultiplayer && Game1.player.Name == "Agent Farming")
++            if (ExperimentFarm.IsAllowed())
 +                AllowBackgroundTicks(5000);
          }
  
          private void StartAutoPathing(Vector2 targetTile)
-@@ -739,15 +781,29 @@ namespace observeSpaceTest
+@@ -739,15 +784,29 @@ namespace observeSpaceTest
              }
          }
  
@@ -231,12 +234,12 @@ index c4cafc2..f280c07 100644
 -                shippingMenu.exitThisMenu();
 -                this.Monitor.Log("Shipping menu exited");
 -            }
-+            if (resumeOptions != null && Environment.TickCount64 >= restoreAt)
++            if (resumeOptions != null && (Environment.TickCount64 >= restoreAt || !ExperimentFarm.IsAllowed()))
 +                RestoreFocusSetting();
          }
  
          private void OnMenuChanged(object? sender, MenuChangedEventArgs e)
-@@ -935,4 +991,4 @@ namespace observeSpaceTest
+@@ -935,4 +994,4 @@ namespace observeSpaceTest
              };
          }
      }
@@ -290,10 +293,10 @@ index d47d4ba..8c85bb9 100644
      <Folder Include="patches\" />
      <Folder Include="common\" />
 diff --git a/StardojoMod/actions/Actions.cs b/StardojoMod/actions/Actions.cs
-index f1d6de6..ea99927 100644
+index f1d6de6..39e6115 100644
 --- a/StardojoMod/actions/Actions.cs
 +++ b/StardojoMod/actions/Actions.cs
-@@ -41,7 +41,6 @@ using StardewValley.GameData.Buildings;
+@@ -41,10 +41,10 @@ using StardewValley.GameData.Buildings;
  using System.Security.Cryptography.X509Certificates;
  using StardewValley.Enchantments;
  using StardewModdingAPI.Events;
@@ -301,7 +304,11 @@ index f1d6de6..ea99927 100644
  using System.Text;
  using System.Threading.Tasks;
  using PeterO.Cbor;
-@@ -80,8 +79,7 @@ namespace ActionSpace.actions
++using StardewValley.GameData.Crops;
+
+ namespace ActionSpace.actions
+ {
+@@ -80,8 +80,7 @@ namespace ActionSpace.actions
 
      public static class Actions
      {
@@ -311,7 +318,7 @@ index f1d6de6..ea99927 100644
          static int sampleRate = 100; //percentage
          static int dayStartTimes = 0;
 
-@@ -1157,6 +1155,7 @@ namespace ActionSpace.actions
+@@ -1157,6 +1156,7 @@ namespace ActionSpace.actions
              
          }
  
@@ -319,7 +326,7 @@ index f1d6de6..ea99927 100644
          public static void buy_from_shop(int index, int count, Mod mod)
          {
              count = count < 0 ? 1 : count;
-@@ -1240,6 +1239,10 @@ namespace ActionSpace.actions
+@@ -1240,6 +1240,10 @@ namespace ActionSpace.actions
             
          }
  
@@ -330,7 +337,7 @@ index f1d6de6..ea99927 100644
          public static void sell_to_shop(Mod mod)
          {
  
-@@ -1593,6 +1596,7 @@ namespace ActionSpace.actions
+@@ -1593,6 +1597,7 @@ namespace ActionSpace.actions
              answer_question("upgrade_Yes", new string[] { "upgrade" });
          }
  
@@ -338,7 +345,7 @@ index f1d6de6..ea99927 100644
          public static void talk(Mod mod)
          {
              Farmer player = Game1.player;
-@@ -1609,6 +1613,10 @@ namespace ActionSpace.actions
+@@ -1609,6 +1614,10 @@ namespace ActionSpace.actions
              }
          }
  
@@ -349,12 +356,23 @@ index f1d6de6..ea99927 100644
          [Obsolete("Aborted,  use_item(int posX, int posY, Mod mod, int power = 0) instead")]
          public static void use_tool(int posX, int posY, Mod mod, int power = 0)
          {
-@@ -1946,6 +1954,13 @@ namespace ActionSpace.actions
+@@ -1898,6 +1907,8 @@ namespace ActionSpace.actions
+         public class InventoryItem
+         {
+             public string Name { get; set; }
++            public string? ItemId { get; set; }
++            public int? Quality { get; set; }
+             public int? Quantity { get; set; }
+         }
+
+@@ -1946,6 +1957,15 @@ namespace ActionSpace.actions
  
          public class GameData
          {
 +            public bool WorldReady => true;
 +            public bool WateringV2 => true;
++            public bool HarvestV4 => true;
++            public int MaxItems { get; set; }
 +            public int WaterLeft { get; set; }
 +            public string SaveId { get; set; }
 +            public bool MenuOpen { get; set; }
@@ -363,7 +381,7 @@ index f1d6de6..ea99927 100644
              public PlayerData Player { get; set; }
              public List<NPCData> NPCs { get; set; }
              public GameStateData GameState { get; set; }
-@@ -2078,7 +2093,8 @@ namespace ActionSpace.actions
+@@ -2078,7 +2098,8 @@ namespace ActionSpace.actions
              Console.WriteLine("time_point_5: " + DateTime.Now.ToString("HH:mm:ss.fff"));
              var currentMenuData = GetCurrentMenuData();
              Console.WriteLine("time_point_6: " + DateTime.Now.ToString("HH:mm:ss.fff"));
@@ -373,12 +391,43 @@ index f1d6de6..ea99927 100644
              Console.WriteLine("time_point_7: " + DateTime.Now.ToString("HH:mm:ss.fff"));
              var surroundingsData = GetSurroundings(size);
              Console.WriteLine("time_point_8: " + DateTime.Now.ToString("HH:mm:ss.fff"));
-@@ -2239,6 +2255,12 @@ namespace ActionSpace.actions
+@@ -2140,15 +2161,26 @@ namespace ActionSpace.actions
+             List<CropInfo> cropCoordinates = new List<CropInfo>();
+             foreach (TerrainFeature terrainFeature in Game1.currentLocation.terrainFeatures.Values)
+             {
+-                if (terrainFeature is HoeDirt { crop: not null } hoeDirt && !hoeDirt.crop.dead.Value)
++                if (terrainFeature is HoeDirt { crop: not null } hoeDirt)
+                 {
+-                    string cropId = hoeDirt.crop.netSeedIndex.Value;
+                     var crop = hoeDirt.crop;
++                    var point = hoeDirt.Tile.ToPoint();
++                    // 两排实验田内的枯株也要返回，避免被误认为空地。
++                    if (crop.dead.Value && !ExperimentFarm.InPlot(point.X, point.Y))
++                        continue;
++                    string cropId = crop.netSeedIndex.Value;
+                     cropCoordinates.Add(new CropInfo
+                     {
+                         id = cropId,
+-                        position = new Vector2(hoeDirt.Tile.ToPoint().X, hoeDirt.Tile.ToPoint().Y),
++                        position = point.ToVector2(),
+                         isWatered = hoeDirt.isWatered(),
++                        // 成熟度、需水性和实际干湿由游戏独立判断，不根据生长阶段猜测。
++                        ready_to_harvest = !crop.dead.Value && hoeDirt.readyForHarvest(),
++                        needs_watering = !crop.dead.Value && hoeDirt.needsWatering(),
++                        harvest_method = crop.GetHarvestMethod() == HarvestMethod.Scythe ? "scythe" : "grab",
++                        harvest_item_id = crop.indexOfHarvest.Value,
++                        regrows = crop.RegrowsAfterHarvest(),
++                        can_store = !crop.dead.Value && ExperimentFarm.CanStore(crop.indexOfHarvest.Value),
+                         isDead = crop.dead.Value,
+                         forage_crop = crop.forageCrop.Value,
+                         current_phase = crop.currentPhase.Value,
+@@ -2239,6 +2271,13 @@ namespace ActionSpace.actions
              Console.WriteLine("time_point_11: " + DateTime.Now.ToString("HH:mm:ss.fff"));
              var res = new GameData()
              {
 +                // 选中水壶前也要能预检余量，背包中没有水壶时返回 -1。
-+                WaterLeft = (Game1.player.CurrentTool as WateringCan ?? Game1.player.Items.OfType<WateringCan>().FirstOrDefault())?.WaterLeft ?? -1,
++                MaxItems = ExperimentFarm.Slots,
++                WaterLeft = (Game1.player.CurrentTool as WateringCan ?? Game1.player.Items.Take(ExperimentFarm.Slots).OfType<WateringCan>().FirstOrDefault())?.WaterLeft ?? -1,
 +                SaveId = Game1.uniqueIDForThisGame.ToString(),
 +                MenuOpen = Game1.activeClickableMenu != null || Game1.dialogueUp || Game1.eventUp,
 +                PlayerBusy = !Game1.player.canMove || Game1.player.UsingTool || Game1.paused || Game1.fadeToBlack,
@@ -386,7 +435,7 @@ index f1d6de6..ea99927 100644
                  Player = playerData,
                  NPCs = npcData,
                  // Locations = allLocationsData,
-@@ -2246,7 +2268,7 @@ namespace ActionSpace.actions
+@@ -2246,7 +2285,7 @@ namespace ActionSpace.actions
                  Farm = farmData,
                  // Progression = progressionData,
                  CurrentMenuData = currentMenuData ?? new CurrentMenuData { type = "No Menu" },
@@ -395,7 +444,31 @@ index f1d6de6..ea99927 100644
                  // Doors = doorCoordinates,
                  Buildings = buildingsData,
                  Crops = cropCoordinates,
-@@ -2903,14 +2925,6 @@ namespace ActionSpace.actions
+@@ -2275,6 +2314,12 @@ namespace ActionSpace.actions
+             public Vector2? position  { get; set; }
+             public bool isWatered { get; set; }
+             public bool isDead { get; set; }
++            public bool ready_to_harvest { get; set; }
++            public bool needs_watering { get; set; }
++            public string? harvest_method { get; set; }
++            public string? harvest_item_id { get; set; }
++            public bool regrows { get; set; }
++            public bool can_store { get; set; }
+             public bool forage_crop { get; set; }
+             public int current_phase { get; set; }
+         }
+@@ -2352,7 +2397,9 @@ namespace ActionSpace.actions
+                 FacingDirection = Game1.player.facingDirection.Value,
+                 Inventory = Game1.player.Items.Select(item => new InventoryItem {
+                     Name = item?.Name,
+-                    Quantity = item?.stack.Value
++                    ItemId = item?.ItemId,
++                    Quality = item?.Quality,
++                    Quantity = item?.Stack
+                 }).ToList(),
+                 CurrentInventory = new CurrentInventoryData
+                 {
+@@ -2903,14 +2950,6 @@ namespace ActionSpace.actions
              return tileInfoList;
          }
 
@@ -410,7 +483,7 @@ index f1d6de6..ea99927 100644
          public class ChestItem
          {
              public string? Name { get; set; }
-@@ -3035,46 +3049,44 @@ namespace ActionSpace.actions
+@@ -3035,46 +3074,43 @@ namespace ActionSpace.actions
              }
          }
 
@@ -429,8 +502,7 @@ index f1d6de6..ea99927 100644
          {
 +            // 截图与尺寸必须来自同一次成功读取。过渡或失败时丢弃本帧，不能沿用上一帧。
 +            metadata = new GameMetaData { ViewportSize = new[] { 0, 0 } };
-+            if (!Context.IsWorldReady || Context.IsMultiplayer || Game1.uniqueIDForThisGame != 396780002
-+                || Game1.player.Name != "Agent Farming" || Game1.currentLocation?.Name != "Farm"
++            if (!Context.IsWorldReady || !ExperimentFarm.IsAllowed() || Game1.currentLocation?.Name != "Farm"
 +                || Game1.fadeToBlack || Random.Shared.Next(100) >= sampleRate)
 +                return null;
 +
@@ -484,7 +556,7 @@ index f1d6de6..ea99927 100644
          }
      }
 diff --git a/StardojoMod/actions/ActionsAPI.cs b/StardojoMod/actions/ActionsAPI.cs
-index bfc3478..a2da6e4 100644
+index bfc3478..9317d2a 100644
 --- a/StardojoMod/actions/ActionsAPI.cs
 +++ b/StardojoMod/actions/ActionsAPI.cs
 @@ -251,6 +251,10 @@ namespace ActionSpace.actions
@@ -493,7 +565,7 @@ index bfc3478..a2da6e4 100644
          {
 +            if (!StardewModdingAPI.Context.IsWorldReady)
 +                return "{\"WorldReady\":false}";
-+            if (Game1.uniqueIDForThisGame != 396780002 || Game1.player.Name != "Agent Farming" || StardewModdingAPI.Context.IsMultiplayer)
++            if (!ExperimentFarm.IsAllowed())
 +                return "{\"WorldReady\":true,\"SaveId\":\"blocked\"}";
              var size = int.Parse(sizeS);
              var data = Actions.ExportGameData_v2(size, mod);
@@ -506,7 +578,7 @@ index bfc3478..a2da6e4 100644
          public async static Task<bool> enter_load_menu(Mod mod)
          {
              var taskCompletionSource = new TaskCompletionSource<bool>();
-@@ -309,6 +314,7 @@ namespace ActionSpace.actions
+@@ -309,12 +314,14 @@ namespace ActionSpace.actions
              return true;
          }
  
@@ -514,7 +586,23 @@ index bfc3478..a2da6e4 100644
          public async static Task<bool> load_game_record(string record_name, Mod mod)
          {
              mod.Monitor.Log($"Try loading game: {record_name}");
-@@ -332,6 +338,7 @@ namespace ActionSpace.actions
+             Actions.clearDayStartRecords();
+             try
+             {
++                ExperimentFarm.RequestedSave = record_name;
+                 SaveGame.Load(record_name);
+                 IClickableMenu activeClickableMenu = Game1.activeClickableMenu;
+                 TitleMenu val;
+@@ -325,13 +332,16 @@ namespace ActionSpace.actions
+             }
+             catch (Exception ex)
+             {
++                ExperimentFarm.RequestedSave = null;
+                 mod.Monitor.Log(ex.Message);
++                return false;
+             }
+             mod.Monitor.Log($"Successfully loaded game: {record_name}");
+             return true;
          }
  
  
@@ -522,7 +610,7 @@ index bfc3478..a2da6e4 100644
          public async static Task<bool> load_game(string which, Mod mod)
          {
              var taskCompletionSource = new TaskCompletionSource<bool>();
-@@ -353,9 +360,10 @@ namespace ActionSpace.actions
+@@ -353,9 +363,10 @@ namespace ActionSpace.actions
              return true;
          }
  
@@ -534,3 +622,112 @@ index bfc3478..a2da6e4 100644
          }
  
          public static void open_map(Mod mod)
+diff --git a/StardojoMod/actions/ExperimentFarm.cs b/StardojoMod/actions/ExperimentFarm.cs
+new file mode 100644
+index 0000000..9af22d2
+--- /dev/null
++++ b/StardojoMod/actions/ExperimentFarm.cs
+@@ -0,0 +1,103 @@
++using Microsoft.Xna.Framework;
++using StardewModdingAPI;
++using StardewValley;
++using StardewValley.GameData.Crops;
++using StardewValley.TerrainFeatures;
++
++namespace ActionSpace.actions;
++
++internal static class ExperimentFarm
++{
++    internal const string Original = "StarDojo_396780002";
++    internal const string Mixed = "AgentV4_496780004";
++    internal static string? RequestedSave { get; set; }
++
++    // 自动读档时还要匹配请求的目录，手动读档也必须同时符合游戏 ID 和角色名。
++    internal static bool IsAllowed()
++    {
++        if (Context.IsMultiplayer)
++            return false;
++        string? slot = (Game1.uniqueIDForThisGame, Game1.player?.Name) switch
++        {
++            (396780002, "Agent Farming") => Original,
++            (496780004, "Agent V4") => Mixed,
++            _ => null
++        };
++        return slot != null && (RequestedSave == null || RequestedSave == slot);
++    }
++
++    internal static int Slots => Math.Min(Game1.player.MaxItems, Game1.player.Items.Count);
++
++    internal static bool InPlot(int x, int y) =>
++        y == 18 && x is >= 59 and <= 67 || y == 19 && x is >= 59 and <= 65;
++
++    // 采收品质由游戏决定。没有空槽时，各种品质都必须有可合并的同类物品。
++    internal static bool CanStore(string itemId)
++    {
++        if (itemId is not ("24" or "250"))
++            return false;
++        var slots = Game1.player.Items.Take(Slots);
++        if (slots.Any(item => item == null))
++            return true;
++        return new[] { 0, 1, 2, 4 }.All(quality => slots.Any(item =>
++            item.QualifiedItemId == "(O)" + itemId && item.Quality == quality
++            && item.Stack < item.maximumStackSize()));
++    }
++
++    // 当帧复查实际地块、朝向和种子，防止旧观察或错误坐标触发动作。
++    internal static HoeDirt? Target(string[] parts, out Vector2 tile)
++    {
++        tile = new Vector2(64, 18);
++        string seed = "472";
++        if (parts[0] == "use")
++        {
++            if (parts.Length != 1)
++                return null;
++        }
++        else
++        {
++            if (Game1.year != 1 || Game1.currentSeason != "spring" || Game1.dayOfMonth != 2
++                || Game1.timeOfDay is < 600 or >= 2400 || Game1.currentLocation.GetWeather().Weather != "Sun"
++                || parts.Length != 4 || parts[1].Length != 2 || parts[2].Length != 2
++                || !int.TryParse(parts[1], out int x) || !int.TryParse(parts[2], out int y)
++                || !InPlot(x, y) || parts[3] != (x == 59 && y == 18 ? "477" : "472"))
++                return null;
++            tile = new Vector2(x, y);
++            seed = parts[3];
++        }
++        var player = Game1.player;
++        if (player.FacingDirection is < 0 or > 3
++            || player.TilePoint.ToVector2() + Utility.DirectionsTileVectors[player.FacingDirection] != tile
++            || !Game1.currentLocation.terrainFeatures.TryGetValue(tile, out var feature)
++            || feature is not HoeDirt soil || soil.crop == null || soil.crop.dead.Value
++            || soil.crop.netSeedIndex.Value != seed)
++            return null;
++        return soil;
++    }
++
++    internal static bool TryHarvest(HoeDirt soil, Vector2 tile, bool withScythe)
++    {
++        var crop = soil.crop;
++        if (crop == null || crop.dead.Value || !soil.readyForHarvest() || !CanStore(crop.indexOfHarvest.Value))
++            return false;
++
++        if (withScythe)
++        {
++            var tool = Game1.player.CurrentTool;
++            if (crop.GetHarvestMethod() != HarvestMethod.Scythe || crop.indexOfHarvest.Value != "250"
++                || crop.netSeedIndex.Value != "477" || tool == null || tool.ItemId != "47" || !tool.isScythe())
++                return false;
++            // 只让目标耕地处理镰刀，禁止范围挥动。掉落和拾取由游戏完成。
++            soil.performToolAction(tool, 0, tile);
++        }
++        else
++        {
++            if (crop.GetHarvestMethod() != HarvestMethod.Grab || crop.indexOfHarvest.Value != "24"
++                || crop.netSeedIndex.Value != "472")
++                return false;
++            soil.performUseAction(tile);
++        }
++        // 原生工具事件的返回值表示地形是否应被移除，实际成果须回读作物与背包。
++        return true;
++    }
++}
