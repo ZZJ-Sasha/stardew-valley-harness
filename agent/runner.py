@@ -4,7 +4,7 @@ from dataclasses import asdict
 from time import monotonic
 
 from agent.llm.bailian import Bailian, Response
-from agent.memory import TaskMemory
+from agent.memory.task import TaskMemory
 from agent.planner import parse, request_for
 from game.adapter import AdapterError, StarDojoAdapter
 from game.farm import Farm

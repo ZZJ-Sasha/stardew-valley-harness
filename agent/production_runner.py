@@ -7,7 +7,7 @@ from time import monotonic
 
 from agent.batch import MAX_PLANS
 from agent.llm.bailian import Bailian, Response
-from agent.production_memory import Checkpoint, ProductionMemory
+from agent.memory.production import Checkpoint, ProductionMemory
 from agent.production_plan import request, validate
 from agent.runner import finish
 from agent.skills import SkillExecutor, Unavailable

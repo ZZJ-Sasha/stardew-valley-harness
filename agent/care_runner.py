@@ -8,8 +8,8 @@ from agent.batch import MAX_PLANS
 from agent.care_plan import Plan, request, validate
 from agent.choices import Chooser, select
 from agent.llm.bailian import Bailian, Response
+from agent.memory.session import SessionMemory
 from agent.runner import finish
-from agent.session import SessionMemory
 from agent.skills import SkillExecutor, Unavailable
 from agent.tasks.care import CareTask, parse_care
 from game.adapter import AdapterError, StarDojoAdapter

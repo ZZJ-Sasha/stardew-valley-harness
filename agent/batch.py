@@ -5,10 +5,10 @@ from dataclasses import asdict, replace
 from time import monotonic
 
 from agent.llm.bailian import Bailian, Response
-from agent.memory import TaskMemory
+from agent.memory.session import SessionMemory
+from agent.memory.task import TaskMemory
 from agent.routes import route
 from agent.runner import finish
-from agent.session import SessionMemory
 from agent.skills import SkillExecutor
 from agent.strategy import batch_request, read_strategy
 from agent.tasks.watering import Task, parse_task, targets

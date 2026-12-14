@@ -5,9 +5,9 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable
 
-from agent.journey_memory import Journey, JourneyMemory, field_signature, resources
+from agent.memory.journey import Journey, JourneyMemory, field_signature, resources
+from agent.memory.production import Checkpoint
 from agent.navigation import Travel, route
-from agent.production_memory import Checkpoint
 from agent.production_runner import ITEMS, ProductionRunner, describe, land_report, remaining
 from agent.tasks.journey import Budget, JourneyTask, budget, parse_journey
 from agent.tasks.production import unavailable

@@ -150,7 +150,7 @@ class ProductionTests(TestCase):
         self.assertTrue({s["target"] for s in first}.isdisjoint(s["target"] for s in more))
 
     def test_resume_committed_seed_after_interruption(self):
-        from agent.production_memory import ProductionMemory
+        from agent.memory.production import ProductionMemory
 
         original = ProductionMemory.save
 

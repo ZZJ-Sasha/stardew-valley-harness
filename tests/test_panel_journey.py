@@ -6,7 +6,7 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from agent.journey import JourneyRunner, analyze_journey
-from agent.journey_memory import JourneyMemory
+from agent.memory.journey import JourneyMemory
 from agent.production_runner import ProductionRunner
 from game.adapter import StarDojoAdapter
 from runtime.errors import StopRun

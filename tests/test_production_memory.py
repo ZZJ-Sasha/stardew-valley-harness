@@ -5,8 +5,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from agent.production_memory import Checkpoint, ProductionMemory
-from agent.session import SessionMemory
+from agent.memory.production import Checkpoint, ProductionMemory
+from agent.memory.session import SessionMemory
 from agent.tasks.production import parse_production
 from runtime.errors import StopRun
 from tests.test_farm_state import mixed_frame

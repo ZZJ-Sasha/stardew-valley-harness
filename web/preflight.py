@@ -9,10 +9,10 @@ from pathlib import Path
 from agent.batch import capacity
 from agent.dispatch import resolve
 from agent.journey import JourneyAnalysis, analyze_journey
-from agent.journey_memory import JourneyMemory
-from agent.production_memory import ProductionMemory
+from agent.memory.journey import JourneyMemory
+from agent.memory.production import ProductionMemory
+from agent.memory.session import SessionMemory
 from agent.production_runner import remaining
-from agent.session import SessionMemory
 from agent.tasks.care import CareTask
 from agent.tasks.journey import JourneyTask, budget
 from agent.tasks.production import ProductionTask, max_batch, parse_production

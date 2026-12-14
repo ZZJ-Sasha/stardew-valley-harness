@@ -35,7 +35,7 @@ _CHAINS = {
 _ERRORS = (sqlite3.Error, OSError, AttributeError, KeyError, TypeError, ValueError, RecursionError)
 
 
-def _check_progress(state: Observation, cp: Checkpoint, original: ProductionTask | None = None) -> None:
+def check_progress(state: Observation, cp: Checkpoint, original: ProductionTask | None = None) -> None:
     task = cp.task
     if original is None:
         original = parse_production(cp.text)
@@ -96,7 +96,7 @@ class ProductionMemory:
         """动作前先提交 uncertain，结果核验后另写一条进度。进程中断时不能退回旧行。"""
         try:
             state = inspect(raw)
-            _check_progress(state, cp)
+            check_progress(state, cp)
             status = "uncertain" if uncertain else _status(cp)
             context = json.dumps(asdict(cp), ensure_ascii=False, allow_nan=False)
             if (len(context) > 8192 or re.search(r"\bsk-|screenshot|api_key", context, re.I)
@@ -160,7 +160,7 @@ class ProductionMemory:
             cp = Checkpoint(**data)
             if cp.text != text or _status(cp) != status:
                 raise ValueError
-            _check_progress(state, cp)
+            check_progress(state, cp)
             return cp
         except _ERRORS as exc:
             raise StopRun("生产进度与当前农田不一致或记录已损坏，已拒绝续作。") from exc

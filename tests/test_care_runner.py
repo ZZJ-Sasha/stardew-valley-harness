@@ -7,7 +7,7 @@ from unittest import TestCase
 from unittest.mock import Mock, call, patch
 
 from agent.llm.bailian import Bailian, Response
-from agent.session import SessionMemory
+from agent.memory.session import SessionMemory
 from game.adapter import AdapterError, RequestTimeout, StarDojoAdapter
 from runtime.errors import StopRun
 from runtime.recorder import Recorder

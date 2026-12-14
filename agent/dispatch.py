@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
-from agent.production_memory import ProductionMemory
-from agent.session import SessionMemory
+from agent.memory.production import ProductionMemory
+from agent.memory.session import SessionMemory
 from agent.tasks.care import CareTask, parse_care
 from agent.tasks.journey import JourneyTask, handles, parse_journey
 from agent.tasks.production import ProductionTask, parse_production

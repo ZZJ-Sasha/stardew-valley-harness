@@ -7,8 +7,8 @@ from dataclasses import asdict, dataclass
 from hashlib import sha256
 from pathlib import Path
 
+from agent.memory.production import Checkpoint, check_progress
 from agent.navigation import route
-from agent.production_memory import Checkpoint, _check_progress
 from agent.tasks.journey import parse_journey
 from agent.tasks.production import ProductionTask
 from game.constants import PLANT
@@ -77,7 +77,7 @@ class Journey:
             if state.busy or state.drops_pending or field_signature(state) != self.field:
                 raise StopRun("农田与原计划不一致，停止生产。")
             try:
-                _check_progress(state, self.production, parse_journey(self.text).production)
+                check_progress(state, self.production, parse_journey(self.text).production)
             except (ValueError, TypeError, KeyError) as exc:
                 raise StopRun("无法核实原计划的地块及步骤，停止生产。") from exc
 

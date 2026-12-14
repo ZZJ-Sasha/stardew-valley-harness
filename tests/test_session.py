@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from agent.session import SessionMemory
+from agent.memory.session import SessionMemory
 from runtime.errors import StopRun
 from runtime.recorder import _summary
 from tests.test_farm_state import mixed_frame
