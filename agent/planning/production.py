@@ -7,9 +7,9 @@ from agent.llm.bailian import MODEL, Response
 from agent.llm.prompts import PRODUCTION
 from agent.planning.farm_routes import route
 from agent.preflight.production import cost, max_batch, unavailable
-from agent.tasks.production import TOOLS, ProductionTask
+from agent.tasks.production import ProductionTask
 from agent.tasks.watering import STRATEGIES
-from game.constants import PLANT, PLOT, PRODUCE, WATER
+from game.constants import PLANT, PLOT, PRODUCE, STEP_TOOLS, WATER
 from game.farm import Farm
 from game.geometry import manhattan
 from game.models import Goal
@@ -64,7 +64,7 @@ def request(text: str, task: ProductionTask, farm: Farm, jobs: dict[str, list[st
         candidates.append({
             "id": name, "position": tile.position, "distance": manhattan(state.position, tile.position),
             "obstacle": tile.obstacle, "tilled": tile.tilled, "watered": tile.watered,
-            "steps": steps, "tools": [TOOLS[k] for k in steps if k in TOOLS],
+            "steps": steps, "tools": [STEP_TOOLS[k] for k in steps if k in STEP_TOOLS],
             "stamina": cost(steps), "water": steps.count(WATER), "seeds": steps.count(PLANT),
         })
     payload = {

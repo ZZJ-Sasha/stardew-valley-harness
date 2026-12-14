@@ -3,7 +3,7 @@
 from collections import Counter
 
 from agent.skills.base import AdjacentSkill
-from game.constants import JOURNEY_ID, OBSTACLES, PLANT, PRODUCE, PRODUCTION_ID, TILL
+from game.constants import CLEAR_TOOLS, JOURNEY_ID, OBSTACLES, PLANT, PRODUCE, PRODUCTION_ID, TILL
 from game.models import Goal, LandTile, Observation
 from runtime.errors import StopRun
 
@@ -47,13 +47,10 @@ def _drops(before: Observation, after: Observation) -> dict[str, int]:
     return dict(gained)
 
 
-TOOLS = {"weeds": "Scythe", "twig": "Axe", "stone": "Pickaxe"}
-
-
 class ClearSkill(AdjacentSkill):
     def __init__(self, obstacle: str):
         self.obstacle = obstacle
-        self.tool = TOOLS[obstacle]
+        self.tool = CLEAR_TOOLS[obstacle]
 
     def slot(self, state, goal):
         if self.tool == "Scythe":

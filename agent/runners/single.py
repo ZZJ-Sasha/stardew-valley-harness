@@ -65,7 +65,7 @@ class AgentRunner:
                 replies.append(response)
                 self.log.record("model_response", round=number, **asdict(response))
                 choice = parse(response, number, candidates)
-                memory.accept(choice, farm)
+                memory.accept(choice.intent, choice.target, farm)
                 goal = farm.goal(choice.target)
                 self.log.record("decision", round=number, **asdict(choice))
                 print(f"[选择] {choice.target} {goal.tile} · {response.elapsed_ms} ms · {choice.reason}")

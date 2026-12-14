@@ -2,7 +2,7 @@
 
 from collections import deque
 
-from game.adapter import TRAVEL_EXITS
+from game.constants import TRAVEL_EXITS
 from runtime.errors import StopRun
 
 

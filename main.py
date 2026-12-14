@@ -4,10 +4,10 @@ import argparse
 import sys
 
 from agent.dispatch import dispatch
-from agent.runners.choices import Choice
+from agent.runners.choices import Choice, format_options
 from agent.skills.watering import WateringHarness
 from game.adapter import AdapterError, StarDojoAdapter
-from game.constants import JOURNEY_ID, SAMPLE_PLAYERS
+from game.constants import JOURNEY_ID, KALE_SEED, PARSNIP_SEED, SAMPLE_PLAYERS
 from game.models import Goal
 from game.observation import inspect
 from runtime import paths
@@ -21,7 +21,7 @@ def journey_summary(raw: dict) -> str:
     from game.world import inspect_world
     world = inspect_world(raw)
     return (f"Agent V6 · {world.location} {world.position} · {world.time // 100:02}:{world.time % 100:02}"
-            f" · 金币 {world.money} G · 防风草 {world.seeds['472']} 颗 · 羽衣甘蓝 {world.seeds['477']} 颗"
+            f" · 金币 {world.money} G · 防风草 {world.seeds[PARSNIP_SEED]} 颗 · 羽衣甘蓝 {world.seeds[KALE_SEED]} 颗"
             + (" · 皮埃尔商店菜单已打开" if world.shop else ""))
 
 
@@ -92,6 +92,7 @@ def observe(adapter: StarDojoAdapter) -> None:
 
 def terminal_choice(labels: list[str]) -> int | Choice | None:
     """终端序号从 1 开始。回车、非交互或非法输入均不扩大任务范围。"""
+    print(format_options(labels))
     if sys.stdin is None or not sys.stdin.isatty():
         return None
     try:

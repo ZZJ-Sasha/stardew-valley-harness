@@ -4,13 +4,12 @@ import re
 from dataclasses import dataclass
 from math import isfinite
 
-from game.adapter import TRAVEL_EXITS
-from game.constants import JOURNEY_ID, SAMPLE_PLAYERS
+from game.constants import JOURNEY_ID, KALE_SEED, PARSNIP_SEED, SAMPLE_PLAYERS, TRAVEL_EXITS
 from game.models import Point, Stack
 from game.observation import parse_bag, parse_point
 from runtime.errors import StopRun
 
-PRICES = {"472": 20, "477": 70}
+PRICES = {PARSNIP_SEED: 20, KALE_SEED: 70}
 OPEN, CLOSE = 900, 1700
 
 

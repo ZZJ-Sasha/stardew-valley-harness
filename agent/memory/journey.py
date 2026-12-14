@@ -8,10 +8,9 @@ from hashlib import sha256
 from pathlib import Path
 
 from agent.memory.production import Checkpoint, check_progress
-from agent.planning.map_routes import route
 from agent.tasks.journey import parse_journey
 from agent.tasks.production import ProductionTask
-from game.constants import PLANT
+from game.constants import PLANT, PRODUCE
 from game.models import Observation
 from game.observation import inspect
 from game.world import inspect_world
@@ -33,7 +32,7 @@ def resources(raw: dict) -> str:
     """途中只允许购入的种子变化；体力、水量和其他物品返回后再由 V5 技能核实。"""
     bag = raw["Player"]["Inventory"][:raw["MaxItems"]]
     other = sorted((item["ItemId"], item["Quality"], item["Quantity"]) for item in bag
-                   if item and item.get("ItemId") and item["ItemId"] not in ("472", "477"))
+                   if item and item.get("ItemId") and item["ItemId"] not in PRODUCE)
     return _digest([other, raw["WaterLeft"], raw["Player"]["Stamina"]])
 
 
@@ -95,11 +94,9 @@ class JourneyMemory:
             raise StopRun("禁止通过符号链接访问行程记录。")
 
     def depart(self, origin: str, destination: str):
-        """在发包之前只授权本趟路线的下一段，避免中断时误接管其他相邻地图。"""
+        """只保存调度器已核准的下一段，不覆盖尚未确认的目的地。"""
         trip = self.current
-        end = {"outbound": "SeedShop", "returning": "Farm"}.get(trip.phase)
-        if (not end or trip.location != origin or trip.destination is not None
-                or route(origin, end)[1:2] != [destination]):
+        if trip.location != origin or trip.destination is not None:
             raise StopRun("即将切换的地图与当前行程不符。")
         trip.destination = destination
         self._write(uncertain=False)

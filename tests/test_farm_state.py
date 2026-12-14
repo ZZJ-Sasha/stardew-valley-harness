@@ -6,7 +6,7 @@ from game.constants import MIXED_ID
 from game.farm import Farm
 from game.observation import inspect
 from runtime.errors import StopRun
-from runtime.recorder import _summary
+from runtime.recorder import summarize_observation
 from tests.test_runner import SimFarm
 
 
@@ -58,8 +58,8 @@ class FarmStateTests(TestCase):
         for i in (5, 6):
             raw["Player"]["Inventory"][i] = dict(Name="Parsnip", ItemId="24", Quantity=2, Quality=i-5)
         self.assertEqual(inspect(raw).products(), {"24": 4, "250": 0})
-        self.assertTrue(_summary(raw)["HarvestV4"])
-        self.assertEqual(_summary(raw)["Player"]["Inventory"][6]["Quality"], 1)
+        self.assertTrue(summarize_observation(raw)["HarvestV4"])
+        self.assertEqual(summarize_observation(raw)["Player"]["Inventory"][6]["Quality"], 1)
 
     def test_wrong_identity_or_unknown_harvest_data_rejected(self):
         for change in ({"SaveId": "396780002"}, {"HarvestV4": False}, {"MaxItems": 48}):

@@ -9,7 +9,7 @@ from unittest import TestCase
 
 from agent.memory.session import SessionMemory
 from runtime.errors import StopRun
-from runtime.recorder import _summary
+from runtime.recorder import summarize_observation
 from tests.test_farm_state import mixed_frame
 from tests.test_harness import frame
 
@@ -31,9 +31,9 @@ class SessionTests(TestCase):
         path.parent.mkdir(parents=True)
         records = [
             dict(event="task_start", task="浇一株", mode="plan" if status == "preview" else "agent"),
-            dict(event="snapshot", observation=_summary(frame())),
+            dict(event="snapshot", observation=summarize_observation(frame())),
             dict(event="decision", row=row, priority=priority, quantity=1, target="A6", action="water_crop"),
-            dict(event="snapshot", observation=_summary(raw or self.raw)),
+            dict(event="snapshot", observation=summarize_observation(raw or self.raw)),
             dict(event="task_end", status=status, completed=["A6"]),
         ]
         path.write_text("".join(json.dumps(e) + "\n" for e in records), encoding="utf-8")

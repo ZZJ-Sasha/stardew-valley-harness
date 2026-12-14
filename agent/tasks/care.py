@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 
 from agent.tasks.parsing import parse_number
-from game.constants import GRAB, PLOT, SCYTHE, WATER
+from game.constants import GRAB, PLOT, SCYTHE, SEEDS, WATER
 from game.farm import Farm
 from runtime.errors import StopRun
 
@@ -68,7 +68,7 @@ def parse_care(text: str) -> CareTask | None:
     quantity = parse_number(counts[0]) if counts else None
     if quantity is not None and not 1 <= quantity <= 16:
         raise StopRun("采收数量须为 1～16 株。")
-    kinds = [k for k, name in (("472", "防风草"), ("477", "羽衣甘蓝")) if name in s]
+    kinds = [seed for name, seed in SEEDS.items() if name in s]
     if len(kinds) > 1 or (kinds and mode == "care"):
         raise StopRun("按作物名筛选时请只指定一个采收品种。")
     # 即便包含“浇水”，也不能把陌生品种或描述作物状态的短语扩大成全田管理。

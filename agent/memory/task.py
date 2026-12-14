@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 
-from agent.planning.single import Decision, Intent, check_instruction, target_pool
+from agent.tasks.watering import Intent, check_instruction, target_pool
 from game.farm import Farm
 from runtime.errors import StopRun
 
@@ -30,16 +30,16 @@ class TaskMemory:
         pool = self.allowed if self.intent else farm.dry
         return [name for name in pool if name in farm.dry and name not in self.unreachable]
 
-    def accept(self, choice: Decision, farm: Farm) -> None:
+    def accept(self, intent: Intent, target: str, farm: Farm) -> None:
         if self.intent is None:
             # 首轮锁定总数和空间约束。模型仍然决定范围内具体先浇哪一株。
-            check_instruction(self.task, choice.intent)
-            self.allowed = target_pool(self.initial, choice.intent)
-            self.intent = choice.intent
-        elif self.intent != choice.intent:
+            check_instruction(self.task, intent)
+            self.allowed = target_pool(self.initial, intent)
+            self.intent = intent
+        elif self.intent != intent:
             raise StopRun("模型更改了本轮任务的数量、行或方向。")
         candidates = self.candidates(farm)
-        if choice.target not in candidates:
+        if target not in candidates:
             raise StopRun("模型选点不在本次任务范围内。")
         if len(candidates) < self.intent.quantity - len(self.completed):
             raise StopRun("能到达的作物数量不足，无法完成本次任务。")

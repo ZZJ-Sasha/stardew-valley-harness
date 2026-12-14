@@ -16,13 +16,17 @@ class Choice(Enum):
 Chooser = Callable[[list[str]], int | Choice | None]
 
 
+def format_options(labels: list[str]) -> str:
+    return "\n".join(f"{i}. {label}" for i, label in enumerate([*labels, "结束任务"], 1))
+
+
 def select(labels: list[str], log: Recorder, *, preview: bool, choose: Chooser | None) -> int | None:
     """回调与返回值均用零起始下标。终端编号和已有回放仍从 1 开始。"""
     choices = labels + ["结束任务"]
     selected = None
-    for i, label in enumerate(choices, 1):
-        print(f"{i}. {label}")
-    if labels and not preview and choose is not None:
+    if preview or choose is None:
+        print(format_options(labels))
+    elif labels:
         index = choose(labels.copy())
         if index is Choice.END:
             selected = len(choices)

@@ -16,7 +16,7 @@ def _pick(data: dict, *fields: str) -> dict:
     return {key: data[key] for key in fields if key in data}
 
 
-def _summary(raw: dict) -> dict:
+def summarize_observation(raw: dict) -> dict:
     # 保留游戏原字段名及背包空槽，便于逐步对照指令和实际状态。
     player = raw["Player"]
     return {
@@ -108,7 +108,7 @@ class Recorder:
     def snapshot(self, raw: dict, **details) -> None:
         self._counter += 1
         path = self.directory / f"{self._counter:04d}.png"
-        details["observation"] = _summary(raw)
+        details["observation"] = summarize_observation(raw)
         try:
             path.write_bytes(_screenshot_png(raw))
             details["screenshot"] = path.name

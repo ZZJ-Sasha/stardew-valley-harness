@@ -4,14 +4,18 @@ import re
 from dataclasses import dataclass
 
 from agent.tasks.parsing import parse_number
-from game.constants import OBSTACLES, PLANT, PLOT, PRODUCE, SEEDS, TILL, WATER, WATERING_CAN
+from game.constants import (
+    OBSTACLES,
+    PARSNIP_SEED,
+    PLANT,
+    PLOT,
+    PRODUCE,
+    SEEDS,
+    TILL,
+    WATER,
+)
 from game.farm import Farm
 from runtime.errors import StopRun
-
-TOOLS = {
-    "clear_weeds": "Scythe", "clear_twig": "Axe", "clear_stone": "Pickaxe",
-    TILL: "Hoe", WATER: WATERING_CAN,
-}
 
 
 @dataclass(frozen=True)
@@ -105,7 +109,7 @@ def parse_production(text: str) -> ProductionTask | None:
     elif action in ("锄", "锄地", "锄好", "翻地"):
         mode = "till"
     elif action == "播种" and only:
-        mode, seed = "plant", seed or "472"
+        mode, seed = "plant", seed or PARSNIP_SEED
     else:
         mode = "grow"
         if (not seed and not extra) or (only and not re.search(r"(?:只|仅)在", s)):

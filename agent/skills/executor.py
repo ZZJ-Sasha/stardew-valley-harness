@@ -4,10 +4,10 @@ from dataclasses import dataclass
 
 from agent.skills.base import Skill, SkillContext, Unavailable
 from agent.skills.harvest import HarvestSkill, ScytheHarvestSkill
-from agent.skills.land import TOOLS, ClearSkill, PlantSkill, TillSkill
+from agent.skills.land import ClearSkill, PlantSkill, TillSkill
 from agent.skills.watering import WaterSkill
 from game.adapter import StarDojoAdapter
-from game.constants import GRAB, PLANT, SCYTHE, TILL, WATER
+from game.constants import CLEAR_TOOLS, GRAB, PLANT, SCYTHE, TILL, WATER
 from game.models import Goal, Observation
 from runtime.errors import StopRun
 from runtime.recorder import Recorder
@@ -24,7 +24,7 @@ class SkillExecutor:
         self.context = SkillContext(adapter, log)
         self.skills: dict[str, Skill] = {
             WATER: WaterSkill(), GRAB: HarvestSkill(), SCYTHE: ScytheHarvestSkill(),
-            **{f"clear_{kind}": ClearSkill(kind) for kind in TOOLS},
+            **{f"clear_{kind}": ClearSkill(kind) for kind in CLEAR_TOOLS},
             TILL: TillSkill(), PLANT: PlantSkill(),
         }
 

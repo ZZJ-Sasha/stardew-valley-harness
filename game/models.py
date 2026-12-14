@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 
-from game.constants import PRODUCE, SAMPLE_ID, WATERING_CAN
+from game.constants import PARSNIP_SEED, PLOT, PRODUCE, SAMPLE_ID, WATERING_CAN
 from runtime.errors import StopRun
 
 Point = tuple[int, int]
@@ -10,8 +10,8 @@ Point = tuple[int, int]
 
 @dataclass(frozen=True)
 class Goal:
-    tile: Point = (64, 18)
-    seed: str = "472"
+    tile: Point = PLOT["A6"]
+    seed: str = PARSNIP_SEED
 
     def approaches(self) -> dict[Point, int]:
         """站位对应面向作物需要的方向。上、右、下、左分别为 0、1、2、3。"""
@@ -80,7 +80,7 @@ class Observation:
 
     def products(self) -> dict[str, int]:
         # 收获可能叠到旧槽位，也可能因品质不同创建新堆叠。
-        totals = {"24": 0, "250": 0}
+        totals = {product: 0 for product, _, _ in PRODUCE.values()}
         for stack in self.bag:
             if stack and stack.item_id in totals:
                 totals[stack.item_id] += stack.quantity

@@ -3,7 +3,8 @@ from dataclasses import replace
 from unittest import TestCase
 
 from agent.llm.bailian import MODEL, Response
-from agent.planning.single import Intent, check_instruction, parse, request_for, target_pool
+from agent.planning.single import parse, request_for
+from agent.tasks.watering import Intent, check_instruction, target_pool
 from game.farm import Farm
 from game.models import Observation
 from runtime.errors import StopRun

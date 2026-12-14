@@ -4,7 +4,17 @@ import json
 import socket
 import time
 
-from game.constants import OBSTACLES, PRODUCE
+from game.constants import (
+    GRAB,
+    KALE_SEED,
+    OBSTACLES,
+    PARSNIP_SEED,
+    PLOT,
+    PRODUCE,
+    SCYTHE,
+    TRAVEL_EXITS,
+    WATER,
+)
 
 
 class AdapterError(Exception):
@@ -18,23 +28,14 @@ class RequestTimeout(AdapterError):
 _EOF = b"<EOF>"
 _MAX_FRAME = 64 * 1024 * 1024  # 包括 Base64 RGBA 截图和结束标记
 
-# 对外只暴露相邻地图名，不能把未经核验的坐标或任意插件指令发给游戏。
-TRAVEL_EXITS = {
-    "Farm": ("BusStop",),
-    "BusStop": ("Farm", "Town"),
-    "Town": ("BusStop", "SeedShop"),
-    "SeedShop": ("Town",),
-}
-
-
 def _check_int(name: str, value: int, minimum: int, maximum: int) -> None:
     if type(value) is not int or not minimum <= value <= maximum:
         raise ValueError(f"{name} 必须是 {minimum} 到 {maximum} 之间的整数")
 
 
 def _check_tile(x: int, y: int) -> None:
-    _check_int("地块 Y", y, 18, 19)
-    _check_int("地块 X", x, 59, 67 if y == 18 else 65)
+    if type(x) is not int or type(y) is not int or (x, y) not in PLOT.values():
+        raise ValueError("操作目标必须是实验田内的整数坐标。")
 
 
 def _remaining(deadline: float) -> float:
@@ -155,10 +156,9 @@ class StarDojoAdapter:
 
     def _crop_command(self, name: str, x: int, y: int, seed: str, v5: bool) -> None:
         # 命令名由本地技能选择，地块、种子、采收方式在发包前先校验一次。
-        allowed = {"water_crop": ("472", "477"), "harvest_crop": ("472",),
-                   "harvest_with_scythe": ("477",)}
+        allowed = {WATER: (PARSNIP_SEED, KALE_SEED), GRAB: (PARSNIP_SEED,), SCYTHE: (KALE_SEED,)}
         _check_tile(x, y)
-        original = "477" if (x, y) == (59, 18) else "472"
+        original = KALE_SEED if (x, y) == PLOT["A1"] else PARSNIP_SEED
         if seed not in allowed.get(name, ()) or (v5 is not True and seed != original):
             raise AdapterError("目标作物与原始实验田不一致。")
         self._ack(f"{name}%{x}%{y}%{seed}")

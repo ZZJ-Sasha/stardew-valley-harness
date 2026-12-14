@@ -9,7 +9,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from agent.tasks.watering import STRATEGIES
-from game.constants import PLOT, PRODUCE, SAMPLE_PLAYERS
+from game.constants import KALE_SEED, PARSNIP_SEED, PLOT, PRODUCE, SAMPLE_PLAYERS
 from game.models import Observation
 from game.observation import inspect, parse_point
 from runtime.errors import StopRun
@@ -53,7 +53,7 @@ def _care_state(state: Observation, plan: dict, done: list[dict], wet: set[str])
             if plan["mode"] != "care" or target not in wet or delta:
                 raise ValueError
             continue
-        seed = {"harvest_crop": "472", "harvest_with_scythe": "477"}[skill]
+        seed = {"harvest_crop": PARSNIP_SEED, "harvest_with_scythe": KALE_SEED}[skill]
         product = PRODUCE[seed][0]
         if (tile in state.crops or tile in state.dead or plan["seed"] not in (None, seed)
                 or set(delta) != {product}

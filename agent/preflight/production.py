@@ -5,8 +5,8 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from agent.memory.production import Checkpoint, ProductionMemory
-from agent.tasks.production import TOOLS, ProductionTask, parse_production
-from game.constants import PLANT, TILL, WATER, WATERING_CAN
+from agent.tasks.production import ProductionTask, parse_production
+from game.constants import KALE_SEED, PARSNIP_SEED, PLANT, STEP_TOOLS, TILL, WATER, WATERING_CAN
 from game.farm import Farm
 from game.models import Observation
 from game.observation import inspect
@@ -25,7 +25,7 @@ def unavailable(state: Observation, steps: list[str], seed: str | None, *, incom
     if PLANT in steps and state.seeds().get(seed, 0) + incoming < steps.count(PLANT):
         return "指定品种的种子不足"
     for step in steps:
-        tool = TOOLS.get(step)
+        tool = STEP_TOOLS.get(step)
         item_id = {"Scythe": "47", WATERING_CAN: "WateringCan"}.get(tool, tool)
         if tool and not any(item and item.item_id == item_id and name == tool
                             for item, name in zip(state.bag, state.inventory)):
@@ -56,7 +56,7 @@ def max_batch(state: Observation, jobs: dict[str, list[str]], seed: str | None,
 
 
 def available_plots(farm: Farm) -> int:
-    return len(ProductionTask("grow", "472").jobs(farm))
+    return len(ProductionTask("grow", PARSNIP_SEED).jobs(farm))
 
 
 def land_report(farm: Farm) -> str:
@@ -75,7 +75,7 @@ def land_report(farm: Farm) -> str:
     seeds = state.seeds()
     return ("[土地] " + " · ".join(f"{k} {n} 格" for k, n in counts.items())
             + f"\n[可生产] {available_plots(farm)} 格"
-            + f" · 防风草种子 {seeds['472']} 颗 · 羽衣甘蓝种子 {seeds['477']} 颗"
+            + f" · 防风草种子 {seeds[PARSNIP_SEED]} 颗 · 羽衣甘蓝种子 {seeds[KALE_SEED]} 颗"
             + f" · 水 {state.water_left} · 体力 {state.stamina:g}")
 
 

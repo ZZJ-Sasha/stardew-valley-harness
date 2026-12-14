@@ -20,7 +20,7 @@ from agent.runners.common import MAX_PLANS, finish
 from agent.skills.base import Unavailable
 from agent.skills.executor import SkillExecutor
 from game.adapter import AdapterError, StarDojoAdapter
-from game.constants import PLANT, WATER
+from game.constants import ITEMS, PLANT, WATER
 from game.farm import Farm
 from game.models import Goal, Observation
 from game.observation import inspect
@@ -29,8 +29,6 @@ from runtime.recorder import Recorder
 
 LABELS = {"clear_weeds": "清杂草", "clear_twig": "清树枝", "clear_stone": "清石块",
           "till_soil": "锄地", PLANT: "播种", WATER: "浇水"}
-ITEMS = {"472": "防风草种子", "477": "羽衣甘蓝种子", "388": "木材", "390": "石头",
-         "771": "纤维", "770": "混合种子"}
 STRATEGIES = {"save_energy": "节省体力", "short_walk": "少走路", "balanced": "兼顾距离和体力"}
 ROUTES = {"nearest_first": "就近", "snake": "蛇形", "left_to_right": "从左往右",
           "right_to_left": "从右往左"}

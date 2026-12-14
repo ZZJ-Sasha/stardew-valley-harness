@@ -8,9 +8,10 @@ from agent.memory.production import Checkpoint
 from agent.planning.map_routes import route
 from agent.preflight.journey import Budget, JourneyAnalysis, analyze_journey, budget
 from agent.preflight.production import land_report, remaining, unavailable
-from agent.runners.production import ITEMS, ProductionRunner, describe
+from agent.runners.production import ProductionRunner, describe
 from agent.skills.navigation import Travel
 from agent.tasks.journey import JourneyTask
+from game.constants import ITEMS, KALE_SEED, PARSNIP_SEED
 from game.farm import Farm
 from game.observation import inspect
 from game.world import CLOSE, OPEN, inspect_world
@@ -39,7 +40,7 @@ class JourneyRunner(ProductionRunner):
         shop = "尚未开门" if world.time < OPEN else "已过营业时间" if world.time >= CLOSE else "营业时段"
         self.report("journey_step", f"[观察] {world.location} {world.position} · "
                     f"{world.time//100:02}:{world.time%100:02} · {world.money} G · 皮埃尔杂货店{shop}"
-                    f"\n[背包] 防风草种子 {world.seeds['472']} 颗 · 羽衣甘蓝种子 {world.seeds['477']} 颗")
+                    f"\n[背包] 防风草种子 {world.seeds[PARSNIP_SEED]} 颗 · 羽衣甘蓝种子 {world.seeds[KALE_SEED]} 颗")
         if farm:
             self.report("land_survey", land_report(farm))
 
@@ -112,6 +113,13 @@ class JourneyRunner(ProductionRunner):
                     source=trip.run_id, phase=trip.phase, remaining=todo)
         self._confirmed(trip)
 
+    def _depart(self, origin: str, destination: str) -> None:
+        """发包前核对阶段和方向，避免恢复时误接管另一段行程。"""
+        end = {"outbound": "SeedShop", "returning": "Farm"}.get(self.memory.current.phase)
+        if not end or route(origin, end)[1:2] != [destination]:
+            raise StopRun("即将切换的地图与当前行程不符。")
+        self.memory.depart(origin, destination)
+
     def _track(self, raw: dict) -> None:
         self.memory.track(raw)
         self._confirmed(self.memory.current)
@@ -167,7 +175,7 @@ class JourneyRunner(ProductionRunner):
         trip = self.memory.current
         travel = Travel(self.adapter, self.log, initial=raw)
         if trip.phase == "outbound":
-            raw = travel.go("SeedShop", on_arrive=self._track, on_depart=self.memory.depart)
+            raw = travel.go("SeedShop", on_arrive=self._track, on_depart=self._depart)
             trip.phase = "shopping" if trip.purchase else "done"
             self._track(raw)
         if trip.phase == "shopping":
@@ -192,7 +200,7 @@ class JourneyRunner(ProductionRunner):
             self.log.check_stop()
             if inspect_world(raw).shop:
                 raw = travel.close_shop()
-            raw = travel.go("Farm", on_arrive=self._track, on_depart=self.memory.depart)
+            raw = travel.go("Farm", on_arrive=self._track, on_depart=self._depart)
             trip.phase = "production" if self.cp else "done"
             self._track(raw)
         if trip.phase == "production":

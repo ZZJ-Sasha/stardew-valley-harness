@@ -2,7 +2,7 @@ from unittest import TestCase
 
 from game.observation import inspect
 from runtime.errors import StopRun
-from runtime.recorder import _summary
+from runtime.recorder import summarize_observation
 from tests.v5_fixture import frame5
 
 
@@ -16,7 +16,7 @@ class LandTests(TestCase):
         self.assertEqual([n for n, t in s.land.items() if t.tillable], ["A2", "A3", "B4"])
         self.assertEqual([n for n, t in s.land.items() if t.watered], ["B6"])
         self.assertEqual(len(s.crops), 6)
-        self.assertEqual(_summary(raw)["LandTiles"], raw["LandTiles"])
+        self.assertEqual(summarize_observation(raw)["LandTiles"], raw["LandTiles"])
 
     def test_fail_closed(self):
         for mutate in (lambda r: r.pop("ProductionV5"), lambda r: r.update(LoadId=""),
