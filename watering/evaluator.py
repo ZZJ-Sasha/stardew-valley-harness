@@ -9,7 +9,12 @@ WATERING_CAN = "Watering Can"
 SAMPLE_ID = "396780002"
 SAMPLE_PLAYER = "Agent Farming"
 MIXED_ID = "496780004"
-SAMPLE_PLAYERS = {SAMPLE_ID: SAMPLE_PLAYER, MIXED_ID: "Agent V4"}
+PRODUCTION_ID = "596780005"
+SAMPLE_PLAYERS = {SAMPLE_ID: SAMPLE_PLAYER, MIXED_ID: "Agent V4", PRODUCTION_ID: "Agent V5"}
+PLOT = {f"{row}{i}": (58 + i, y) for row, y, n in (("A", 18, 9), ("B", 19, 7))
+        for i in range(1, n + 1)}
+OBSTACLES = {"weeds": frozenset(("674", "675", "784")), "twig": frozenset(("294", "295")),
+             "stone": frozenset(("343", "450"))}
 PRODUCE = {"472": ("24", "Parsnip", "grab"), "477": ("250", "Kale", "scythe")}
 
 
@@ -48,6 +53,20 @@ class Stack:
 
 
 @dataclass(frozen=True)
+class LandTile:
+    id: str
+    position: Point
+    obstacle: str | None
+    obstacle_id: str | None
+    tillable: bool
+    tilled: bool
+    watered: bool
+    plantable: bool
+    seed_id: str | None
+    occupied: bool
+
+
+@dataclass(frozen=True)
 class Observation:
     position: Point
     facing: int
@@ -64,6 +83,13 @@ class Observation:
     details: dict[Point, Crop] = field(default_factory=dict)
     dead: frozenset[Point] = frozenset()
     bag: tuple[Stack | None, ...] = ()
+    v5: bool = False
+    land: dict[str, LandTile] = field(default_factory=dict)
+    load_id: str = ""
+    drops_pending: bool = False
+
+    def seeds(self) -> dict[str, int]:
+        return {seed: sum(s.quantity for s in self.bag if s and s.item_id == seed) for seed in PRODUCE}
 
     def products(self) -> dict[str, int]:
         # 收获可能叠到旧槽位，也可能因品质不同创建新堆叠。
@@ -133,10 +159,42 @@ def _crop(raw: dict) -> Crop:
                 raw["needs_watering"], raw["harvest_method"], raw["regrows"], raw["can_store"])
 
 
+def _land(raw: dict, crops: dict, dead: set) -> dict[str, LandTile]:
+    # 用作物清单反向校验地表。缺项不能推断为空地，未知物件只能作为占用物。
+    land = {}
+    for item in raw["LandTiles"]:
+        name, pos = item["id"], _point(item["position"])
+        if name in land or PLOT.get(name) != pos:
+            raise ValueError
+        flags = ("tillable", "tilled", "watered", "plantable", "occupied")
+        if any(type(item[k]) is not bool for k in flags):
+            raise ValueError
+        kind, obj, seed = item["obstacle"], item["obstacle_id"], item["seed_id"]
+        if ((kind is None and obj is not None)
+                or (kind == "unknown" and obj is not None and not isinstance(obj, str))
+                or (kind not in (None, "unknown") and obj not in OBSTACLES[kind])):
+            raise ValueError
+        t = LandTile(name, pos, kind, obj, item["tillable"], item["tilled"], item["watered"],
+                     item["plantable"], seed, item["occupied"])
+        has_crop = pos in crops or pos in dead
+        if (has_crop != (seed is not None) or seed is not None and seed not in PRODUCE
+                or pos in crops and crops[pos] != (seed, t.watered)
+                or has_crop and (not t.tilled or kind is not None)
+                or t.occupied != (has_crop or kind is not None)
+                or t.watered and not t.tilled or t.tillable and (t.tilled or t.occupied)
+                or t.plantable and (not t.tilled or t.occupied)
+                or kind in OBSTACLES and t.tilled):
+            raise ValueError
+        land[name] = t
+    if land.keys() != PLOT.keys():
+        raise ValueError
+    return {n: land[n] for n in PLOT}
+
+
 def inspect(raw: dict) -> Observation:
-    """只接受实验插件和指定的两个单人实验档。"""
+    """只接受实验插件和指定的单人实验档。"""
     if raw.get("WorldReady") is False:
-        raise StopRun("请先载入 Agent Farming 或 Agent V4。")
+        raise StopRun("请先载入 Agent Farming、Agent V4 或 Agent V5。")
     if raw.get("WorldReady") is not True or "SaveId" not in raw:
         raise StopRun("未收到存档标识。请通过 start-game.command 启动实验插件。")
     save_id = raw["SaveId"]
@@ -189,9 +247,16 @@ def inspect(raw: dict) -> Observation:
             crops[tile] = (crop["id"], crop["isWatered"])
             if v4:
                 details[tile] = _crop(crop)
+        v5 = raw.get("ProductionV5", False)
+        if type(v5) is not bool or v5 != (save_id == PRODUCTION_ID) or v5 and not v4:
+            raise StopRun("生产能力与实验档不匹配，请使用 V5 插件和 Agent V5。")
+        load, drops = (raw["LoadId"], raw["DropsPending"]) if v5 else ("", False)
+        if v5 and (not re.fullmatch("[a-f0-9]{32}", load) or type(drops) is not bool):
+            raise ValueError
         return Observation(_point(player["Position"]), facing, inventory, slot, item,
                            stamina, raw["PlayerBusy"], crops, water_left if v2 else None, v2,
-                           save_id, v4, details, frozenset(dead), bag)
+                           save_id, v4, details, frozenset(dead), bag, v5,
+                           _land(raw, crops, dead) if v5 else {}, load, drops)
     except (KeyError, TypeError, ValueError, IndexError, OverflowError) as exc:
         raise StopRun("插件观察字段缺失或格式异常，无法安全操作。") from exc
 

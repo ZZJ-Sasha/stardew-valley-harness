@@ -18,7 +18,7 @@ def _summary(raw: dict) -> dict:
     player = raw["Player"]
     return {
         **_pick(raw, "SaveId", "MenuOpen", "PlayerBusy", "Multiplayer", "WateringV2", "WaterLeft",
-                "HarvestV4", "MaxItems"),
+                "HarvestV4", "MaxItems", "ProductionV5", "LandTiles", "LoadId", "DropsPending"),
         "Player": {
             **_pick(player, "Location", "FacingDirection", "Stamina"),
             "Position": _pick(player["Position"], "X", "Y"),

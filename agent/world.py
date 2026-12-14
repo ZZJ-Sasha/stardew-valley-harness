@@ -2,15 +2,11 @@
 
 from dataclasses import dataclass
 
-from watering.evaluator import Goal, Observation, Point, PRODUCE, StopRun
+from watering.evaluator import Goal, Observation, PLOT, PRODUCE, StopRun
 
 
 # 编号绑定绝对格坐标。即使观察顺序改变、缺株或部分已浇水，A6 始终是 (64, 18)。
-_TILES: dict[str, Point] = {
-    f"{row}{index}": (x, y)
-    for row, y, last_x in (("A", 18, 67), ("B", 19, 65))
-    for index, x in enumerate(range(59, last_x + 1), start=1)
-}
+_TILES = PLOT
 _FACING = ("up", "right", "down", "left")
 
 
