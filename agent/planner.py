@@ -14,6 +14,19 @@ ROWS = ("A", "B", "any")
 PRIORITIES = ("left", "right", "nearest", "any")
 
 
+def _bounds(text: str) -> tuple[list[str], list[str]]:
+    """提取明确的行与方向，在请求前约束格式、在响应后再次核对。"""
+    text = re.sub(r"\s+", "", text)
+    rows = [row for row, pattern in (("A", r"上[面方边的]*[一1]?[排行]|第[一1][排行]|[Aa]排"),
+                                    ("B", r"下[面方边的]*[一1]?[排行]|第[二2][排行]|[Bb]排"))
+            if re.search(pattern, text)]
+    priorities = [p for p, word in (("left", "左"), ("right", "右"), ("nearest", "近"))
+                  if word in text]
+    if not rows and "近" in text:
+        rows = ["any"]
+    return rows, priorities
+
+
 @dataclass(frozen=True)
 class Intent:
     quantity: int
@@ -42,13 +55,16 @@ def request_for(task: str, farm: Farm, number: int, completed: list[str],
     data = {"task": task, "observation_id": number, "world": farm.describe(),
             "completed": completed.copy(), "locked": asdict(locked) if locked else None,
             "candidates": candidates}
+    rows, priorities = _bounds(task)
+    if locked:
+        rows, priorities = [locked.row], [locked.priority]
     fields = {
         "observation_id": {"type": "integer", "const": number},
         "action": {"type": "string", "enum": ["water_crop", "stop"]},
         "target": {"type": "string", "enum": [*candidates, "NONE"]},
         "quantity": {"type": "integer", "minimum": 0, "maximum": 5},
-        "row": {"type": "string", "enum": list(ROWS)},
-        "priority": {"type": "string", "enum": list(PRIORITIES)},
+        "row": {"type": "string", "enum": rows or list(ROWS)},
+        "priority": {"type": "string", "enum": priorities or list(PRIORITIES)},
         "reason": {"type": "string", "minLength": 1, "maxLength": 100},
     }
     return {
@@ -96,13 +112,8 @@ def check_instruction(task: str, intent: Intent) -> None:
         raise StopRun("请明确指定 1～5 株作物，例如“浇上排最右三株”。")
     if str(chinese.get(counts[0], counts[0])) != str(intent.quantity):
         raise StopRun("模型理解的数量与指令不符。")
-    rows = [row for row, pattern in (("A", r"上[面方边的]*[一1]?[排行]|第[一1][排行]|[Aa]排"),
-                                    ("B", r"下[面方边的]*[一1]?[排行]|第[二2][排行]|[Bb]排"))
-            if re.search(pattern, text)]
-    priorities = [p for p, word in (("left", "左"), ("right", "右"), ("nearest", "近"))
-                  if word in text]
-    if ((rows and rows != [intent.row]) or (priorities and priorities != [intent.priority])
-            or (not rows and "近" in text and intent.row != "any")):
+    rows, priorities = _bounds(text)
+    if (rows and rows != [intent.row]) or (priorities and priorities != [intent.priority]):
         raise StopRun("模型理解的排或方向与指令不符。")
 
 

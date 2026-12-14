@@ -11,4 +11,4 @@ row 表示用户指定的行，未指定行填 any。priority 表示用户要求
 只从 candidates 中选一株，不能重复、跳到另一排、用其他作物替代指定目标。
 返回本次 observation_id、任务约束、action=water_crop、target=编号和简短中文理由。
 指令不清、要求其他操作、目标无法满足或没有可选项，返回 action=stop、target=NONE，
-quantity=0、row=any、priority=any，并说明原因。不得自行报告游戏动作已完成。"""
+quantity=0，保持指令指定的行和方向并说明停止原因。不得自行报告游戏动作已完成。"""

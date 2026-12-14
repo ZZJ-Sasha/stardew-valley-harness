@@ -31,6 +31,8 @@ class PlannerTests(TestCase):
         self.assertTrue(schema["strict"])
         self.assertFalse(schema["schema"]["additionalProperties"])
         self.assertEqual(schema["schema"]["properties"]["target"]["enum"], [*farm.dry, "NONE"])
+        self.assertEqual(schema["schema"]["properties"]["row"]["enum"], ["A"])
+        self.assertEqual(schema["schema"]["properties"]["priority"]["enum"], ["right"])
         self.assertEqual(len(json.loads(req["messages"][1]["content"])["world"]["crops"]), 16)
         for private in ("Agent Farming", "SaveId", "ScreenShot", "ALIYUN_API_KEY"):
             self.assertNotIn(private, str(req))
@@ -50,6 +52,8 @@ class PlannerTests(TestCase):
                      "浇上排最右13株", "浇上排最右十三株", "先浇两株再浇三株"):
             with self.subTest(task=task), self.assertRaises(StopRun):
                 check_instruction(task, Intent(3, "A", "right"))
+        with self.assertRaises(StopRun):
+            check_instruction("浇上排最右三株", Intent(3, "any", "right"))
 
     def test_unsupported_boundaries_and_tie_breaking(self):
         for text in ("禁止浇上排最右三株", "给第三排浇三株", "给上排1.5株浇水", "浇2到5株"):

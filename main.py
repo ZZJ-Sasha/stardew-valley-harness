@@ -3,6 +3,7 @@
 import argparse
 import fcntl
 import sys
+from contextlib import closing, contextmanager
 from pathlib import Path
 
 from watering.adapter import AdapterError, StarDojoAdapter
@@ -37,6 +38,7 @@ def doctor(adapter: StarDojoAdapter) -> None:
         print("[提示] 游戏尚未载入，请手动选择 Agent Farming。")
         return
     state = inspect(raw)
+    print(f"[插件] {'V2 动态目标' if state.v2 else 'V1 单株模式'}")
     print(f"[就绪] Agent Farming · Farm {state.position}，角色{'正忙' if state.busy else '空闲'}")
 
 
@@ -53,25 +55,55 @@ def observe(adapter: StarDojoAdapter) -> None:
     print(f"[目标] {goal.tile} {'已浇水' if state.watered(goal) else '尚未浇水'}")
 
 
-def water_one(adapter: StarDojoAdapter) -> None:
+@contextmanager
+def game_lock():
+    # V1 和 V2 共享同一个游戏实例，两个进程不能交错下发动作。
     RUNS.mkdir(exist_ok=True)
     with (RUNS / ".water-one.lock").open("a") as lock:
         try:
             fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise StopRun("已有浇水任务运行中。") from None
-        log = Recorder(RUNS)
-        print(f"[记录] {log.directory}")
-        Harness(adapter, log).run()
+        yield
+
+
+def command_line():
+    parser = argparse.ArgumentParser(description="星露谷实验农场 · 规则操作与百炼决策")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("doctor", help="检查本机安装及游戏连接")
+    commands.add_parser("observe", help="读取样例农场状态和截图")
+    commands.add_parser("water-one", help="按原有规则给 (64, 18) 浇水")
+    for name, help_text in (("plan", "只预览模型的第一步"), ("agent", "让模型逐株决策并执行")):
+        sub = commands.add_parser(name, help=help_text)
+        sub.add_argument("task", help="中文浇水任务，例如“浇上排最右三株”")
+    commands.add_parser("replay", help="离线回放本地轨迹").add_argument("run_id")
+    return parser.parse_args()
 
 
 def main() -> int:
-    commands = {"doctor": doctor, "observe": observe, "water-one": water_one}
-    parser = argparse.ArgumentParser(description="StarDojo 单株浇水实验")
-    parser.add_argument("command", choices=commands)
-    command = parser.parse_args().command
+    args = command_line()
     try:
-        commands[command](StarDojoAdapter())
+        if args.command == "replay":
+            from agent.replay import replay
+            replay(RUNS, args.run_id)
+            return 0
+        adapter = StarDojoAdapter()
+        if args.command == "doctor":
+            doctor(adapter)
+        elif args.command == "observe":
+            observe(adapter)
+        else:
+            with game_lock():
+                log = Recorder(RUNS)
+                print(f"[记录] {log.directory}")
+                if args.command == "water-one":
+                    Harness(adapter, log).run()
+                else:
+                    # 即使没配置百炼密钥，旧版规则模式和回放也可以独立运行。
+                    from agent.model import Bailian
+                    from agent.runner import AgentRunner
+                    with closing(Bailian()) as model:
+                        AgentRunner(adapter, model, log).run(args.task, preview=args.command == "plan")
         return 0
     except KeyboardInterrupt:
         print("[停止] 已中断，不再发送指令。", file=sys.stderr)
