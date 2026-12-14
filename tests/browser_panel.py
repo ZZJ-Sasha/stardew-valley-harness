@@ -176,9 +176,20 @@ def scenario(browser, game, folder, *, width=375):
         expect(page.get_by_text("已复查上次任务")).to_be_visible()
         assert game.player["Money"] == 440
         click("返回首页")
+        # 让切档后的手动刷新与一次尚未完成的进度轮询重叠。
+        held = []
+        page.route("**/api/tasks/current", lambda route: held.append(route), times=1)
+        with page.expect_request("**/api/tasks/current"):
+            pass
+        for _ in range(50):
+            if held:
+                break
+            page.wait_for_timeout(20)
+        assert held, "没有拦截到进度轮询"
         game.__init__()
         game.raw["LoadId"] = "d"*32
         click("重新检查游戏")
+        held[0].fallback()
         expect(page.get_by_text("500", exact=True)).to_be_visible()
         click("种植")
         click("只用已有种子，种 2 格")

@@ -31,7 +31,7 @@ const title = text => `<div class="stack-title">${button(line("m15 6-6 6 6 6")+"
 const time = clock => [Math.floor(clock/100), clock%100].map(v => String(v).padStart(2,"0")).join(":");
 const active = t => t && ["running","stopping"].includes(t.status);
 let scene = {}, task = null, page = "loading", form, draft, lastSeen = "", inputText = "";
-let busy = false, checking = false, timer, revision = 0, stateAt = 0;
+let busy = false, checking = null, timer, revision = 0, stateAt = 0;
 const can = kind => scene.actions?.includes(kind);
 
 async function api(path, body) {
@@ -313,8 +313,18 @@ async function submit(q,decision,choice=null) {
 }
 
 async function sync(force=false) {
-  if (checking || (busy && !force)) return;
-  checking = true;
+  if (!force && (checking || busy)) return;
+  // 自动轮询可以跳过一轮，手动刷新和切回前台必须等上一轮结束再读。
+  while (checking) await checking;
+  checking = readPanel(force);
+  try {
+    await checking;
+  } finally {
+    checking = null;
+  }
+}
+
+async function readPanel(force) {
   const start = revision;
   try {
     let current = (await api("tasks/current")).task;
@@ -357,8 +367,6 @@ async function sync(force=false) {
       draft = null;
       show('<div class="stack center"><h2>正在重新连接</h2><p>已开始的任务可能仍在执行。</p></div>', "offline");
     }
-  } finally {
-    checking = false;
   }
 }
 
