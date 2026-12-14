@@ -10,7 +10,8 @@ SAMPLE_ID = "396780002"
 SAMPLE_PLAYER = "Agent Farming"
 MIXED_ID = "496780004"
 PRODUCTION_ID = "596780005"
-SAMPLE_PLAYERS = {SAMPLE_ID: SAMPLE_PLAYER, MIXED_ID: "Agent V4", PRODUCTION_ID: "Agent V5"}
+JOURNEY_ID = "696780006"
+SAMPLE_PLAYERS = {SAMPLE_ID: SAMPLE_PLAYER, MIXED_ID: "Agent V4", PRODUCTION_ID: "Agent V5", JOURNEY_ID: "Agent V6"}
 PLOT = {f"{row}{i}": (58 + i, y) for row, y, n in (("A", 18, 9), ("B", 19, 7))
         for i in range(1, n + 1)}
 OBSTACLES = {"weeds": frozenset(("674", "675", "784")), "twig": frozenset(("294", "295")),
@@ -87,6 +88,7 @@ class Observation:
     land: dict[str, LandTile] = field(default_factory=dict)
     load_id: str = ""
     drops_pending: bool = False
+    money: int | None = None
 
     def seeds(self) -> dict[str, int]:
         return {seed: sum(s.quantity for s in self.bag if s and s.item_id == seed) for seed in PRODUCE}
@@ -194,7 +196,7 @@ def _land(raw: dict, crops: dict, dead: set) -> dict[str, LandTile]:
 def inspect(raw: dict) -> Observation:
     """只接受实验插件和指定的单人实验档。"""
     if raw.get("WorldReady") is False:
-        raise StopRun("请先载入 Agent Farming、Agent V4 或 Agent V5。")
+        raise StopRun("请先载入 Agent Farming、Agent V4、Agent V5 或 Agent V6。")
     if raw.get("WorldReady") is not True or "SaveId" not in raw:
         raise StopRun("未收到存档标识。请通过 start-game.command 启动实验插件。")
     save_id = raw["SaveId"]
@@ -248,15 +250,23 @@ def inspect(raw: dict) -> Observation:
             if v4:
                 details[tile] = _crop(crop)
         v5 = raw.get("ProductionV5", False)
-        if type(v5) is not bool or v5 != (save_id == PRODUCTION_ID) or v5 and not v4:
-            raise StopRun("生产能力与实验档不匹配，请使用 V5 插件和 Agent V5。")
+        if type(v5) is not bool or v5 != (save_id in (PRODUCTION_ID, JOURNEY_ID)) or v5 and not v4:
+            raise StopRun("生产能力与实验档不匹配，请核对 V5 或 V6 插件和实验档。")
+        # 外出期间由行程观察校验。只有已完成切图、菜单已关闭的农场才能开始生产。
+        v6 = save_id == JOURNEY_ID
+        if raw.get("JourneyV6", False) is not v6:
+            raise StopRun("跨地图能力与 Agent V6 实验档不匹配。")
+        money = player["Money"] if v6 else None
+        if v6 and (raw["Transit"] is not False or raw["PierreShop"] is not False
+                   or type(money) is not int or money < 0):
+            raise StopRun("跨地图行程尚未结束或金币信息异常。")
         load, drops = (raw["LoadId"], raw["DropsPending"]) if v5 else ("", False)
         if v5 and (not re.fullmatch("[a-f0-9]{32}", load) or type(drops) is not bool):
             raise ValueError
         return Observation(_point(player["Position"]), facing, inventory, slot, item,
                            stamina, raw["PlayerBusy"], crops, water_left if v2 else None, v2,
                            save_id, v4, details, frozenset(dead), bag, v5,
-                           _land(raw, crops, dead) if v5 else {}, load, drops)
+                           _land(raw, crops, dead) if v5 else {}, load, drops, money)
     except (KeyError, TypeError, ValueError, IndexError, OverflowError) as exc:
         raise StopRun("插件观察字段缺失或格式异常，无法安全操作。") from exc
 

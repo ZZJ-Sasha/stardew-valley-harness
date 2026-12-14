@@ -6,7 +6,7 @@ from collections import Counter
 from dataclasses import replace
 
 from watering.adapter import RequestTimeout
-from watering.evaluator import Goal, LandTile, Observation, OBSTACLES, PRODUCE, PRODUCTION_ID, StopRun
+from watering.evaluator import Goal, JOURNEY_ID, LandTile, Observation, OBSTACLES, PRODUCE, PRODUCTION_ID, StopRun
 from watering.harness import Harness
 from watering.policy import Unreachable, nearby_approaches
 
@@ -109,16 +109,17 @@ class AdjacentSkill(ABC):
 
 
 def land_at(state: Observation, goal: Goal) -> LandTile:
-    if state.v5 and state.save_id == PRODUCTION_ID and state.load_id:
+    if state.v5 and state.save_id in (PRODUCTION_ID, JOURNEY_ID) and state.load_id:
         for tile in state.land.values():
             if tile.position == goal.tile:
                 return tile
-    raise StopRun("目标不在 V5 生产实验田内。")
+    raise StopRun("目标不在生产实验田内。")
 
 
 def check_surroundings(before: Observation, after: Observation, goal: Goal) -> LandTile:
     old, new = land_at(before, goal), land_at(after, goal)
-    if (after.load_id != before.load_id or after.dead != before.dead or after.water_left != before.water_left
+    if (after.save_id != before.save_id or after.load_id != before.load_id or after.money != before.money
+            or after.dead != before.dead or after.water_left != before.water_left
             or new.id != old.id or after.land != {**before.land, old.id: new}):
         raise StopRun("生产期间存档、水量或非目标地块发生异常变化。")
     for prev, now in ((before.crops, after.crops), (before.details, after.details)):

@@ -18,9 +18,11 @@ def _summary(raw: dict) -> dict:
     player = raw["Player"]
     return {
         **_pick(raw, "SaveId", "MenuOpen", "PlayerBusy", "Multiplayer", "WateringV2", "WaterLeft",
-                "HarvestV4", "MaxItems", "ProductionV5", "LandTiles", "LoadId", "DropsPending"),
+                "HarvestV4", "MaxItems", "ProductionV5", "LandTiles", "LoadId", "DropsPending",
+                "JourneyV6", "Transit", "NavigationError", "PierreShop"),
+        **({"SeedPrices": _pick(raw["SeedPrices"], "472", "477")} if raw.get("JourneyV6") else {}),
         "Player": {
-            **_pick(player, "Location", "FacingDirection", "Stamina"),
+            **_pick(player, "Location", "FacingDirection", "Stamina", "Money"),
             "Position": _pick(player["Position"], "X", "Y"),
             "Inventory": [
                 _pick(item, "Name", "Quantity", "ItemId", "Quality") if item else None

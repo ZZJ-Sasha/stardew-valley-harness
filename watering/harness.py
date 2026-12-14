@@ -4,7 +4,7 @@ import time
 from dataclasses import asdict, replace
 
 from .adapter import AdapterError, RequestTimeout, StarDojoAdapter
-from .evaluator import Goal, Observation, PRODUCTION_ID, SAMPLE_PLAYERS, StopRun, WATERING_CAN, evaluate, inspect
+from .evaluator import Goal, Observation, SAMPLE_PLAYERS, StopRun, WATERING_CAN, evaluate, inspect
 from .policy import Action, decide
 from .recorder import Recorder
 
@@ -31,7 +31,8 @@ def check_water_land(goal: Goal, before: Observation, after: Observation) -> Non
     """V5 浇水时除目标干湿和需水标记外，整块实验田保持原状。"""
     if not before.v5:
         return
-    if (after.save_id != PRODUCTION_ID or after.load_id != before.load_id or after.drops_pending
+    if (after.save_id != before.save_id or after.load_id != before.load_id or after.drops_pending
+            or after.money != before.money
             or after.dead != before.dead or after.bag != before.bag):
         raise StopRun("浇水期间存档或背包异常变化。")
     crop = after.details.get(goal.tile)
