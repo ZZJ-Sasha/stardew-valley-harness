@@ -57,6 +57,8 @@ def describe(steps: dict[str, list[str]]) -> str:
 
 
 class ProductionRunner:
+    version = 5
+
     def __init__(self, adapter: StarDojoAdapter, model: Bailian | None, log: Recorder):
         self.adapter, self.model, self.log = adapter, model, log
         self.executor = SkillExecutor(adapter, log)
@@ -74,8 +76,8 @@ class ProductionRunner:
         self.log.record(kind, message=message, **fields)
         print(message)
 
-    def plan(self, text, task, farm, jobs, count) -> dict[str, list[str]]:
-        req = request(text, task, farm, jobs, count)
+    def plan(self, text, task, farm, jobs, count, *, incoming=0) -> dict[str, list[str]]:
+        req = request(text, task, farm, jobs, count, incoming=incoming)
         self.calls += 1
         self.log.record("model_request", round=self.calls, request=req)
         if self.model is None:
@@ -85,7 +87,7 @@ class ProductionRunner:
             response = self.model.complete(req)
         self.replies.append(response)
         self.log.record("model_response", round=self.calls, **asdict(response))
-        plan = validate(response, task, farm, jobs, count)
+        plan = validate(response, task, farm, jobs, count, incoming=incoming)
         selected = {name: jobs[name] for name in plan.targets}
         steps = [s for chain in selected.values() for s in chain]
         self.report("production_plan", f"[策略] {STRATEGIES[plan.strategy]} · {ROUTES[plan.route]} · {plan.reason}\n"
@@ -101,7 +103,7 @@ class ProductionRunner:
         self.cp: Checkpoint | None = None
         self.calls = 0
         self.replies: list[Response] = []
-        self.log.record("task_start", task=text, version=5, mode="plan" if preview else "agent")
+        self.log.record("task_start", task=text, version=self.version, mode="plan" if preview else "agent")
         start, status, reason = monotonic(), "stopped", "任务中断"
         print(f"[任务] {text}")
         try:
