@@ -6,7 +6,7 @@ from dataclasses import replace
 from unittest import TestCase
 from unittest.mock import Mock, call, patch
 
-from agent.model import Bailian
+from agent.llm.bailian import Bailian
 from agent.runner import AgentRunner
 from game.adapter import AdapterError, RequestTimeout, StarDojoAdapter
 from runtime.errors import StopRun

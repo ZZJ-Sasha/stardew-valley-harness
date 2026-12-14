@@ -3,21 +3,12 @@
 import json
 from dataclasses import asdict, dataclass
 
+from agent.llm.bailian import MODEL, Response
+from agent.llm.prompts import WATERING
 from game.farm import Farm
 from runtime.errors import StopRun
 
-from .model import MODEL, Response
 from .tasks import STRATEGIES, Task
-
-SYSTEM = """你是星露谷样例农田的浇水规划员。一次为整批作物规划，不发坐标或逐株指令。
-只允许在 Farm 浇水。A 为上排，B 为下排，编号从左到右。遵守用户的行、数量和资源限制。
-fixed 为指定边缘，middle 为中间，alternate 为隔株，ids 为点名，这些任务只补指定位置。
-next 延续上一批，count 选择指定数量的干株，fill 处理范围内全部干株。quantity 为空表示没有指定株数。
-限制字段复制 constraints，含总数和资源下限，不得按剩余株数改写。资源有限时程序会按预算截断。
-strategy 为 auto 时，根据当前位置和未浇分布选路线。可就近 nearest_first、蛇形 snake、
-从左到右 left_to_right 或从右到左 right_to_left。若方向已明确就沿用。
-有 unreachable 时绕开它们，只安排剩下的合法目标。指令超出能力、相互矛盾或不安全时选 stop。
-输出 action、scope、quantity、strategy、minimum_stamina、minimum_water、maximum_water 和一句简短中文 reason。"""
 
 
 @dataclass(frozen=True)
@@ -44,7 +35,7 @@ def batch_request(text: str, task: Task, farm: Farm, completed: list[str],
         fields[key] = {"type": "null"} if value is None else {"type": "integer", "const": value}
     return {
         "model": MODEL, "extra_body": {"enable_thinking": False},
-        "messages": [{"role": "system", "content": SYSTEM},
+        "messages": [{"role": "system", "content": WATERING},
                      {"role": "user", "content": json.dumps(payload, ensure_ascii=False, separators=(",", ":"))}],
         "response_format": {"type": "json_schema", "json_schema": {
             "name": "watering_strategy", "strict": True,

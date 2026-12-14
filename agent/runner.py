@@ -3,6 +3,7 @@
 from dataclasses import asdict
 from time import monotonic
 
+from agent.llm.bailian import Bailian, Response
 from game.adapter import AdapterError, StarDojoAdapter
 from game.farm import Farm
 from game.observation import inspect
@@ -11,7 +12,6 @@ from runtime.recorder import Recorder
 from watering.harness import Harness
 
 from .memory import TaskMemory
-from .model import Bailian, Response
 from .planner import parse, request_for
 
 MAX_CALLS = 10

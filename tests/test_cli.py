@@ -30,7 +30,7 @@ class CommandTests(TestCase):
             self.assertEqual(runner.call_count, 2)
 
     def test_replay_needs_no_game_or_model(self):
-        with patch("main.StarDojoAdapter") as game, patch("agent.model.Bailian") as model, \
+        with patch("main.StarDojoAdapter") as game, patch("agent.llm.bailian.Bailian") as model, \
                 patch("runtime.replay.replay") as replay:
             self.assertEqual(self.invoke("replay", "sample"), 0)
             replay.assert_called_once_with(paths.RUNS, "sample")
@@ -86,7 +86,7 @@ class CommandTests(TestCase):
             self.assertEqual([c[0] for c in game.return_value.method_calls], ["observe"])
 
     def test_v1_and_agent_share_the_same_lock(self):
-        with game_lock(), patch("agent.model.Bailian") as model, patch("main.Harness") as skill:
+        with game_lock(), patch("agent.llm.bailian.Bailian") as model, patch("main.Harness") as skill:
             self.assertEqual(self.invoke("agent", "浇一株"), 1)
             self.assertEqual(self.invoke("water-one"), 1)
             model.assert_not_called()
@@ -94,7 +94,7 @@ class CommandTests(TestCase):
 
     def test_v1_works_without_key(self):
         from tests.test_runner import SimFarm
-        with patch("agent.model.project_key", side_effect=StopRun("无密钥")), patch("main.Harness") as skill, \
+        with patch("agent.llm.bailian.project_key", side_effect=StopRun("无密钥")), patch("main.Harness") as skill, \
                 patch("main.StarDojoAdapter", return_value=SimFarm()):
             self.assertEqual(self.invoke("water-one"), 0)
             skill.return_value.run.assert_called_once_with()

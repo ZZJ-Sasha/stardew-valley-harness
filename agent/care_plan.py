@@ -3,21 +3,15 @@
 import json
 from dataclasses import dataclass
 
+from agent.llm.bailian import MODEL, Response
+from agent.llm.prompts import CARE
 from game.constants import WATER, WATERING_CAN
 from game.farm import Farm
 from runtime.errors import StopRun
 
 from .care import SKILLS, CareTask
-from .model import MODEL, Response
 from .routes import route
 from .tasks import STRATEGIES
-
-SYSTEM = """你是实验农场的任务规划员。只规划用户要求的目标，禁止其他操作。
-eligible 是已经过范围、成熟度、工具和资源校验的待办。把每个非空技能及其全部编号原样分组写入 tasks，
-每个技能一组，编号不重复。成熟且干只收获，不再浇水。不得把手摘与镰刀采收互换。
-order 不为 auto 时严格遵守。否则根据站位和工具选择 harvest_first（先收获后浇水）、
-water_first（先浇水后收获）或 interleave（按路线交错）。组的排列须符合策略。
-route 从允许的路线中选一种，尽量减少移动及工具切换。reason 用一句中文说明依据。"""
 
 
 @dataclass(frozen=True)
@@ -49,7 +43,7 @@ def request(text: str, task: CareTask, farm: Farm, jobs: dict[str, str],
         "reason": {"type": "string", "minLength": 1, "maxLength": 512},
     }
     return {"model": MODEL, "extra_body": {"enable_thinking": False},
-            "messages": [{"role": "system", "content": SYSTEM},
+            "messages": [{"role": "system", "content": CARE},
                          {"role": "user", "content": json.dumps(payload, ensure_ascii=False, separators=(",", ":"))}],
             "response_format": {"type": "json_schema", "json_schema": {
                 "name": "farm_care", "strict": True, "schema": {"type": "object", "properties": fields,

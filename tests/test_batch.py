@@ -7,7 +7,7 @@ from unittest import TestCase
 from unittest.mock import Mock, call, patch
 
 from agent.batch import BatchRunner
-from agent.model import Bailian, Response
+from agent.llm.bailian import Bailian, Response
 from agent.session import SessionMemory
 from game.adapter import AdapterError, RequestTimeout, StarDojoAdapter
 from game.observation import inspect

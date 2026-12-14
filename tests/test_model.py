@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from openai import APITimeoutError
 
-from agent.model import MODEL, Bailian, estimated_cost, project_key
+from agent.llm.bailian import MODEL, Bailian, estimated_cost, project_key
 from runtime.errors import StopRun
 
 
@@ -14,7 +14,7 @@ class ModelTests(TestCase):
     def test_only_project_key(self):
         with TemporaryDirectory() as root:
             env = Path(root) / ".env"
-            with patch("agent.model.ENV_FILE", env):
+            with patch("agent.llm.bailian.ENV_FILE", env):
                 with self.assertRaises(StopRun):
                     project_key()
                 env.write_text('OTHER=unused\nALIYUN_API_KEY="example"  # test\n')
@@ -24,7 +24,7 @@ class ModelTests(TestCase):
                     project_key()
 
     def test_request_no_retry_and_usage(self):
-        with patch("agent.model.project_key", return_value="example"), patch("agent.model.OpenAI") as sdk:
+        with patch("agent.llm.bailian.project_key", return_value="example"), patch("agent.llm.bailian.OpenAI") as sdk:
             model = Bailian()
             self.assertEqual(sdk.call_args.kwargs["max_retries"], 0)
             self.assertEqual(sdk.call_args.kwargs["timeout"], 15)

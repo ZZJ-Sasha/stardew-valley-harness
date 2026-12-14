@@ -4,6 +4,8 @@ import json
 import re
 from dataclasses import dataclass
 
+from agent.llm.bailian import MODEL, Response
+from agent.llm.prompts import PRODUCTION
 from agent.production import TOOLS, ProductionTask, cost, max_batch, unavailable
 from game.constants import PLANT, PLOT, PRODUCE, SEEDS, WATER
 from game.farm import Farm
@@ -11,7 +13,6 @@ from game.geometry import manhattan
 from game.models import Goal
 from runtime.errors import StopRun
 
-from .model import MODEL, Response
 from .routes import route
 from .tasks import STRATEGIES, _number
 
@@ -99,11 +100,7 @@ def parse_production(text: str) -> ProductionTask | None:
     return ProductionTask(mode, seed, scope, quantity, ids, extra, preference)
 
 
-SYSTEM = """你是实验农场的生产规划员。只在 candidates 中选择恰好 quantity 个不同编号。
-以 quantity 为当前批次实际数量，用户原始任务的数量可能因资源不足或重规划而较大。
-每格会执行 steps 的全部步骤。合计不可超过资源预算，至少保留 1 点体力。
-save_energy 优先减少体力消耗，short_walk 优先少走路，balanced 综合考虑二者。
-选择一条允许的路线。不要修改步骤、种子或发出操作指令。reason 用一句中文说明依据。"""
+
 _STRATEGIES = ("save_energy", "short_walk", "balanced")
 
 
@@ -164,7 +161,7 @@ def request(text: str, task: ProductionTask, farm: Farm, jobs: dict[str, list[st
                       "seed_count": state.seeds().get(task.seed, 0)},
         "candidates": candidates,
     }
-    system = SYSTEM
+    system = PRODUCTION
     if incoming:
         payload["resources"]["purchase_before_planting"] = incoming
         system += "\n播种前将补购 purchase_before_planting 颗种子，届时可用量为现有 seed_count 加上补购数。"

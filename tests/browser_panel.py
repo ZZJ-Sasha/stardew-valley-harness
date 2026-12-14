@@ -25,7 +25,7 @@ def scenario(browser, game, folder, *, width=375):
     with ExitStack() as ctx:
         for name, fake in [("production_runner", reply), ("batch", water_reply), ("care_runner", care_reply)]:
             ctx.enter_context(patch("agent."+name+".Bailian", return_value=Mock(complete=Mock(side_effect=fake))))
-        ctx.enter_context(patch("agent.model.project_key", side_effect=AssertionError("禁止访问真实模型")))
+        ctx.enter_context(patch("agent.llm.bailian.project_key", side_effect=AssertionError("禁止访问真实模型")))
         ctx.enter_context(patch("time.sleep"))
         ctx.enter_context(patch("builtins.print"))
         root = Path(ctx.enter_context(TemporaryDirectory()))

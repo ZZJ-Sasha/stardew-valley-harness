@@ -4,11 +4,10 @@ import json
 import re
 from dataclasses import asdict, dataclass
 
+from agent.llm.bailian import MODEL, Response
+from agent.llm.prompts import SINGLE
 from game.farm import Farm
 from runtime.errors import StopRun
-
-from .model import MODEL, Response
-from .prompts import SYSTEM
 
 ROWS = ("A", "B", "any")
 PRIORITIES = ("left", "right", "nearest", "any")
@@ -71,7 +70,7 @@ def request_for(task: str, farm: Farm, number: int, completed: list[str],
     }
     return {
         "model": MODEL, "extra_body": {"enable_thinking": False},
-        "messages": [{"role": "system", "content": SYSTEM},
+        "messages": [{"role": "system", "content": SINGLE},
                      {"role": "user", "content": json.dumps(data, ensure_ascii=False, separators=(",", ":"))}],
         "response_format": {"type": "json_schema", "json_schema": {
             "name": "water_decision", "strict": True,

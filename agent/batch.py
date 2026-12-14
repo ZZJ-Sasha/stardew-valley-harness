@@ -4,6 +4,7 @@ from contextlib import closing
 from dataclasses import asdict, replace
 from time import monotonic
 
+from agent.llm.bailian import Bailian, Response
 from agent.skills import SkillExecutor
 from game.adapter import AdapterError, StarDojoAdapter
 from game.constants import WATER
@@ -14,7 +15,6 @@ from runtime.errors import StopRun, Unreachable
 from runtime.recorder import Recorder
 
 from .memory import TaskMemory
-from .model import Bailian, Response
 from .routes import route
 from .runner import finish
 from .session import SessionMemory

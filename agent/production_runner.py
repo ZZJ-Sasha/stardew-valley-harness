@@ -5,6 +5,7 @@ from contextlib import closing
 from dataclasses import asdict, replace
 from time import monotonic
 
+from agent.llm.bailian import Bailian, Response
 from agent.production import ProductionTask, cost, max_batch, unavailable
 from game.adapter import AdapterError, StarDojoAdapter
 from game.constants import PLANT, WATER
@@ -15,7 +16,6 @@ from runtime.errors import StopRun, Unreachable
 from runtime.recorder import Recorder
 
 from .batch import MAX_PLANS
-from .model import Bailian, Response
 from .production_memory import Checkpoint, ProductionMemory
 from .production_plan import parse_production, request, validate
 from .runner import finish

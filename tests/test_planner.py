@@ -2,7 +2,7 @@ import json
 from dataclasses import replace
 from unittest import TestCase
 
-from agent.model import MODEL, Response
+from agent.llm.bailian import MODEL, Response
 from agent.planner import Intent, check_instruction, parse, request_for, target_pool
 from game.farm import Farm
 from game.models import Observation

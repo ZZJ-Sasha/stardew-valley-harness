@@ -4,6 +4,7 @@ from contextlib import closing
 from dataclasses import asdict, replace
 from time import monotonic
 
+from agent.llm.bailian import Bailian, Response
 from agent.skills import SkillExecutor, Unavailable
 from game.adapter import AdapterError, StarDojoAdapter
 from game.constants import GRAB, SCYTHE, WATER
@@ -17,7 +18,6 @@ from .batch import MAX_PLANS
 from .care import CareTask, parse_care
 from .care_plan import Plan, request, validate
 from .choices import Chooser, select
-from .model import Bailian, Response
 from .runner import finish
 from .session import SessionMemory
 

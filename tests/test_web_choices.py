@@ -9,7 +9,8 @@ from unittest.mock import Mock, patch
 from fastapi.testclient import TestClient
 
 from tests.test_batch import reply as water
-from tests.test_care_runner import MixedFarm, reply as care
+from tests.test_care_runner import MixedFarm
+from tests.test_care_runner import reply as care
 from tests.test_runner import SimFarm
 from web.app import HOST, create_app
 
@@ -24,7 +25,7 @@ class WebChoiceTests(TestCase):
         ctx.enter_context(patch("time.sleep"))
         ctx.enter_context(patch("builtins.print"))
         ctx.enter_context(patch("builtins.input", side_effect=AssertionError("面板不能读取终端")))
-        ctx.enter_context(patch("agent.model.project_key", side_effect=AssertionError("不读取真实配置")))
+        ctx.enter_context(patch("agent.llm.bailian.project_key", side_effect=AssertionError("不读取真实配置")))
         app = create_app(farm, Path(ctx.enter_context(TemporaryDirectory())))
         self.service = app.state.panel
         self.client = ctx.enter_context(TestClient(app, base_url="http://" + HOST))

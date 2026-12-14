@@ -3,7 +3,6 @@
 import re
 from dataclasses import dataclass
 from io import StringIO
-from pathlib import Path
 from time import monotonic
 
 from dotenv import dotenv_values
@@ -17,8 +16,8 @@ from openai import (
 )
 
 from runtime.errors import StopRun
+from runtime.paths import ENV_FILE
 
-ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 MODEL = "qwen3.7-flash"
 BASE_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1"
 

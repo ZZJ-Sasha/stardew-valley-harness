@@ -10,7 +10,7 @@ from unittest.mock import Mock, call, patch
 
 from agent.journey import JourneyRunner
 from agent.journey_memory import JourneyMemory
-from agent.model import Bailian
+from agent.llm.bailian import Bailian
 from game.adapter import RequestTimeout, StarDojoAdapter
 from game.world import inspect_world
 from runtime.errors import StopRun
