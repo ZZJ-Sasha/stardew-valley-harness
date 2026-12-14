@@ -4,7 +4,8 @@ from dataclasses import replace
 from unittest import TestCase
 from unittest.mock import Mock, call, patch
 
-from agent.skills import SkillExecutor, Unavailable
+from agent.skills.base import Unavailable
+from agent.skills.executor import SkillExecutor
 from game.adapter import AdapterError, RequestTimeout, StarDojoAdapter
 from game.models import Goal, Stack
 from game.observation import inspect
@@ -28,7 +29,7 @@ def cleared(state, name):
 
 
 class ProductionFarm(SimFarm):
-    """不依赖执行器的原始帧模拟，支持真实 Harness 连续动作与断点测试。"""
+    """不依赖执行器的原始帧模拟，支持真实 WateringHarness 连续动作与断点测试。"""
 
     def __init__(self):
         self.raw = frame5()
@@ -93,8 +94,8 @@ class LandSkillTests(TestCase):
         self.initial = inspect(frame5())
         self.game = Mock(spec_set=StarDojoAdapter)
         self.executor = SkillExecutor(self.game, Mock())
-        self.read = self.executor.harness.observe = Mock()
-        for target in ("time.sleep", "watering.harness.print"):
+        self.read = self.executor.context.observe = Mock()
+        for target in ("time.sleep", "agent.skills.watering.print"):
             patcher = patch(target)
             patcher.start()
             self.addCleanup(patcher.stop)

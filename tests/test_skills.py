@@ -3,7 +3,8 @@ from unittest import TestCase
 from unittest.mock import Mock
 
 from agent.planning.farm_routes import route
-from agent.skills import SkillExecutor, Unavailable
+from agent.skills.base import Unavailable
+from agent.skills.executor import SkillExecutor
 from game.constants import GRAB, SCYTHE, WATER
 from game.farm import Farm
 from game.models import Stack
@@ -29,11 +30,11 @@ class SkillTests(TestCase):
             self.executor.perform("give_item", goal, self.state)
         with self.assertRaises(Unavailable):
             self.executor.perform(WATER, goal, replace(self.state, water_left=0))
-        self.assertEqual(self.executor.harness.adapter.method_calls, [])
+        self.assertEqual(self.executor.context.adapter.method_calls, [])
 
     def test_cannot_claim_water_success_after_a_save_change(self):
         goal = Farm(self.state).goal("A4")
-        self.executor.harness.run = Mock(return_value=replace(self.state, save_id="396780002"))
+        self.executor.skills[WATER].execute = Mock(return_value=replace(self.state, save_id="396780002"))
         with self.assertRaises(StopRun):
             self.executor.perform(WATER, goal, self.state)
 
@@ -68,4 +69,4 @@ class SkillTests(TestCase):
         self.state.details[goal.tile] = replace(crop, can_store=False)
         with self.assertRaises(Unavailable):
             self.executor.perform(SCYTHE, goal, self.state)
-        self.assertEqual(self.executor.harness.adapter.method_calls, [])
+        self.assertEqual(self.executor.context.adapter.method_calls, [])

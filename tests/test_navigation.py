@@ -4,8 +4,8 @@ from copy import deepcopy
 from unittest import TestCase
 from unittest.mock import Mock, call, patch
 
-from agent.navigation import Travel
 from agent.planning.map_routes import route
+from agent.skills.navigation import Travel
 from game.adapter import AdapterError, RequestTimeout, StarDojoAdapter
 from game.world import inspect_world
 from runtime.errors import StopRun
@@ -114,7 +114,7 @@ class WorldTests(TestCase):
 
 class TravelTests(TestCase):
     def setUp(self):
-        for name in ("agent.navigation.time.sleep", "builtins.print"):
+        for name in ("agent.skills.navigation.time.sleep", "builtins.print"):
             patcher = patch(name)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -228,7 +228,7 @@ class TravelTests(TestCase):
         self.raw["GameState"]["Time"] = 630
         self.raw["Player"]["Location"] = "Town"
         self.game.wait_open.side_effect = lambda: None
-        with patch("agent.navigation.time.monotonic", side_effect=[0, 1, 211]), self.assertRaisesRegex(StopRun, "超时"):
+        with patch("agent.skills.navigation.time.monotonic", side_effect=[0, 1, 211]), self.assertRaisesRegex(StopRun, "超时"):
             Travel(self.game, self.log).go("SeedShop")
         self.game.travel.assert_not_called()
 

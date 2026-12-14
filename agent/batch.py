@@ -11,7 +11,7 @@ from agent.planning.farm_routes import route
 from agent.planning.watering import batch_request, read_strategy
 from agent.preflight.watering import analyze_watering, capacity
 from agent.runner import finish
-from agent.skills import SkillExecutor
+from agent.skills.executor import SkillExecutor
 from agent.tasks.watering import Task, parse_task, targets
 from game.adapter import AdapterError, StarDojoAdapter
 from game.constants import WATER

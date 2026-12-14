@@ -1,113 +1,11 @@
-"""相邻站位的单格技能。工具、目标和动作名只由本地技能提供。"""
+"""清理、锄地、播种，以及地块与掉落物校验。"""
 
-import time
-from abc import ABC, abstractmethod
 from collections import Counter
-from dataclasses import replace
 
-from game.adapter import RequestTimeout
-from game.constants import JOURNEY_ID, OBSTACLES, PRODUCE, PRODUCTION_ID
-from game.geometry import nearby_approaches
+from agent.skills.base import AdjacentSkill
+from game.constants import JOURNEY_ID, OBSTACLES, PLANT, PRODUCE, PRODUCTION_ID, TILL
 from game.models import Goal, LandTile, Observation
-from runtime.errors import StopRun, Unreachable
-from watering.harness import Harness
-
-
-class Unavailable(StopRun):
-    """动作尚未发出且确定缺少条件，允许处理下一个目标。"""
-
-
-class AdjacentSkill(ABC):
-    """采收与生产共用站位、选物、朝向和回读逻辑。"""
-
-    @abstractmethod
-    def can_execute(self, state: Observation, goal: Goal) -> str | None: ...
-
-    @abstractmethod
-    def slot(self, state: Observation, goal: Goal) -> int | None: ...
-
-    @abstractmethod
-    def command(self, state: Observation, goal: Goal) -> tuple[str, tuple]: ...
-
-    @abstractmethod
-    def verify(self, before: Observation, after: Observation, goal: Goal) -> dict[str, int] | None: ...
-
-    def execute(self, harness: Harness, state: Observation, goal: Goal) -> Observation:
-        step = 0
-        current = harness.observe(step, "before_skill")
-        if current != state:
-            raise StopRun("技能执行前游戏状态已变化。")
-
-        def send(name: str, *args):
-            nonlocal step
-            step += 1
-            harness.recorder.record("action", step=step, name=name, args=args)
-            try:
-                options = {"v5": True} if state.v5 and name in ("harvest_crop", "harvest_with_scythe") else {}
-                result = getattr(harness.adapter, name)(*args, **options)
-            except RequestTimeout:
-                harness.recorder.record("timeout", step=step, name=name)
-                raise
-            harness.recorder.record("ack", step=step, result=result)
-            return result
-
-        def read_back() -> Observation:
-            observed = harness.observe(step, "skill_position")
-            # 准备期间只有站位、朝向和选中槽位可以变化。
-            expected = replace(state, position=observed.position, facing=observed.facing,
-                               slot=observed.slot, item=observed.item)
-            if observed != expected:
-                raise StopRun("移动或切换工具时农场状态已变化。")
-            return observed
-
-        approaches = goal.approaches()
-        if current.position not in approaches:
-            for tile in nearby_approaches(goal, current.position):
-                moved = send("move", *tile)
-                current = read_back()
-                if current.position == tile:
-                    break
-                if moved or current.position != state.position:
-                    raise StopRun("未能核实技能站位。")
-            else:
-                raise Unreachable("四个相邻站位均不可达。")
-
-        stand = current.position
-        index = self.slot(current, goal)
-        if index is not None and current.slot != index:
-            send("choose_item", index)
-            current = read_back()
-            if current.slot != index or current.position != stand:
-                raise StopRun("选择工具失败或站位已变化。")
-        if current.facing != approaches[stand]:
-            send("turn", approaches[stand])
-            current = read_back()
-        fresh = read_back()
-        if fresh != current or fresh.position != stand or fresh.facing != approaches[stand]:
-            raise StopRun("技能执行前站位或朝向已变化。")
-        if index is not None and (fresh.slot != index or fresh.item != fresh.inventory[index]):
-            raise StopRun("未能核实选中槽位或工具。")
-        reason = self.can_execute(fresh, goal)
-        if reason:
-            raise Unavailable(reason)
-
-        name, args = self.command(fresh, goal)
-        send(name, *args)
-        # 原生工具动作和拾取可能跨帧。只回读，不重发。清理物品要等连续两帧稳定。
-        deadline = time.monotonic() + 7
-        previous = None
-        for _ in range(28):
-            time.sleep(.2)
-            after = harness.observe(step, "after_" + name)
-            if after.position != stand:
-                raise StopRun("技能执行后角色意外移动。")
-            if self.verify(state, after, goal) is not None and not after.drops_pending:
-                if name != "clear_tile" or previous == after:
-                    return after
-            previous = after
-            if time.monotonic() >= deadline:
-                break
-        raise StopRun(f"未能确认 {name} 的完整结果，已停止，未重复发送。")
+from runtime.errors import StopRun
 
 
 def land_at(state: Observation, goal: Goal) -> LandTile:
@@ -204,7 +102,7 @@ class TillSkill(AdjacentSkill):
         return None
 
     def command(self, state, goal):
-        return "till_soil", goal.tile
+        return TILL, goal.tile
 
     def verify(self, before, after, goal):
         new = check_surroundings(before, after, goal)
@@ -231,7 +129,7 @@ class PlantSkill(AdjacentSkill):
         return None
 
     def command(self, state, goal):
-        return "plant_seed", (*goal.tile, goal.seed)
+        return PLANT, (*goal.tile, goal.seed)
 
     def verify(self, before, after, goal):
         old, new = land_at(before, goal), check_surroundings(before, after, goal)

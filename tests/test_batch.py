@@ -1,4 +1,4 @@
-"""V3 批量任务离线验收。模拟游戏和模型，实际执行 Harness、日志与 SQLite。"""
+"""V3 批量任务离线验收。模拟游戏和模型，实际执行 WateringHarness、日志与 SQLite。"""
 
 import json
 from pathlib import Path
@@ -32,7 +32,7 @@ class BatchTests(TestCase):
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name) / "runs"
-        for name in ("watering.harness.time.sleep", "builtins.print"):
+        for name in ("agent.skills.watering.time.sleep", "builtins.print"):
             patcher = patch(name)
             patcher.start()
             self.addCleanup(patcher.stop)

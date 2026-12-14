@@ -1,4 +1,4 @@
-"""离线联测模型决策、任务记忆、真实 Harness 和游戏状态回读。"""
+"""离线联测模型决策、任务记忆、真实 WateringHarness 和游戏状态回读。"""
 
 import json
 from copy import deepcopy
@@ -66,7 +66,7 @@ class SimFarm:
 
 class RunnerTests(TestCase):
     def setUp(self):
-        for name in ("watering.harness.time.sleep", "builtins.print"):
+        for name in ("agent.skills.watering.time.sleep", "builtins.print"):
             patcher = patch(name)
             patcher.start()
             self.addCleanup(patcher.stop)

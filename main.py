@@ -4,6 +4,7 @@ import argparse
 import sys
 from functools import partial
 
+from agent.skills.watering import WateringHarness
 from game.adapter import AdapterError, StarDojoAdapter
 from game.constants import JOURNEY_ID, SAMPLE_PLAYERS
 from game.models import Goal
@@ -13,7 +14,6 @@ from runtime.errors import StopRun
 from runtime.lock import game_lock
 from runtime.paths import GAME, JOURNEY_SAVE, MIXED_SAVE, MOD, PRODUCTION_SAVE, SAVE
 from runtime.recorder import Recorder
-from watering.harness import Harness
 
 
 def journey_summary(raw: dict) -> str:
@@ -145,7 +145,7 @@ def main() -> int:
                 log = Recorder(paths.RUNS)
                 print(f"[记录] {log.directory}")
                 if args.command == "water-one":
-                    Harness(adapter, log).run()
+                    WateringHarness(adapter, log).run()
                 else:
                     dispatch(args.task, adapter, log, preview=args.command == "plan")
         return 0

@@ -6,12 +6,12 @@ from time import monotonic
 from agent.llm.bailian import Bailian, Response
 from agent.memory.task import TaskMemory
 from agent.planning.single import parse, request_for
+from agent.skills.watering import WateringHarness
 from game.adapter import AdapterError, StarDojoAdapter
 from game.farm import Farm
 from game.observation import inspect
 from runtime.errors import StopRun, Unreachable
 from runtime.recorder import Recorder
-from watering.harness import Harness
 
 MAX_CALLS = 10
 
@@ -21,7 +21,7 @@ class AgentRunner:
         self.adapter = adapter
         self.model = model
         self.log = recorder
-        self.skill = Harness(adapter, recorder)
+        self.skill = WateringHarness(adapter, recorder)
 
     def _observe(self, number: int, blocked: set[str]) -> Farm:
         raw = self.adapter.observe()

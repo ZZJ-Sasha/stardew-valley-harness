@@ -2,10 +2,10 @@ from dataclasses import replace
 from unittest import TestCase
 
 from agent.planning.farm_routes import STRATEGIES, route
+from agent.skills.watering import Action, decide, decide_nearby
 from game.farm import Farm
 from game.models import Observation
 from runtime.errors import StopRun, Unreachable
-from watering.policy import Action, decide, decide_nearby
 
 
 def sample(position=(64, 15)):

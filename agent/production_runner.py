@@ -18,7 +18,8 @@ from agent.preflight.production import (
     unavailable,
 )
 from agent.runner import finish
-from agent.skills import SkillExecutor, Unavailable
+from agent.skills.base import Unavailable
+from agent.skills.executor import SkillExecutor
 from game.adapter import AdapterError, StarDojoAdapter
 from game.constants import PLANT, WATER
 from game.farm import Farm

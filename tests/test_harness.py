@@ -3,12 +3,11 @@
 import unittest
 from unittest.mock import Mock, call, patch
 
+from agent.skills.watering import Action, WateringHarness, decide
 from game.adapter import AdapterError, RequestTimeout, StarDojoAdapter
 from game.observation import inspect
 from runtime.errors import StopRun
 from runtime.recorder import Recorder
-from watering.harness import Harness
-from watering.policy import Action, decide
 
 
 def frame(position=(64, 17), facing=2, slot=3, *, watered=False, other=False, busy=False):
@@ -96,7 +95,7 @@ class ObservationTests(unittest.TestCase):
 
 class HarnessTests(unittest.TestCase):
     def setUp(self):
-        for name in ("watering.harness.time.sleep", "watering.harness.print"):
+        for name in ("agent.skills.watering.time.sleep", "agent.skills.watering.print"):
             patcher = patch(name)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -106,7 +105,7 @@ class HarnessTests(unittest.TestCase):
         self.game.observe.side_effect = frames
         self.game.move.return_value = True
         self.log = Mock(spec_set=Recorder)
-        return Harness(self.game, self.log, policy)
+        return WateringHarness(self.game, self.log, policy)
 
     def events(self):
         return [event.args[0] for event in self.log.record.call_args_list]

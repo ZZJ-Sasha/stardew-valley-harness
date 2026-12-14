@@ -86,7 +86,7 @@ class CommandTests(TestCase):
             self.assertEqual([c[0] for c in game.return_value.method_calls], ["observe"])
 
     def test_v1_and_agent_share_the_same_lock(self):
-        with game_lock(), patch("agent.llm.bailian.Bailian") as model, patch("main.Harness") as skill:
+        with game_lock(), patch("agent.llm.bailian.Bailian") as model, patch("main.WateringHarness") as skill:
             self.assertEqual(self.invoke("agent", "浇一株"), 1)
             self.assertEqual(self.invoke("water-one"), 1)
             model.assert_not_called()
@@ -94,7 +94,7 @@ class CommandTests(TestCase):
 
     def test_v1_works_without_key(self):
         from tests.test_runner import SimFarm
-        with patch("agent.llm.bailian.project_key", side_effect=StopRun("无密钥")), patch("main.Harness") as skill, \
+        with patch("agent.llm.bailian.project_key", side_effect=StopRun("无密钥")), patch("main.WateringHarness") as skill, \
                 patch("main.StarDojoAdapter", return_value=SimFarm()):
             self.assertEqual(self.invoke("water-one"), 0)
             skill.return_value.run.assert_called_once_with()

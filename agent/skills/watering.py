@@ -1,16 +1,63 @@
-"""每次发一个动作，由新观察决定是否继续。"""
+"""单株浇水策略、执行循环和结果验证。"""
 
 import time
-from dataclasses import asdict, replace
+from dataclasses import asdict, dataclass, replace
 
+from agent.skills.base import SkillContext
 from game.adapter import AdapterError, RequestTimeout, StarDojoAdapter
-from game.constants import SAMPLE_PLAYERS, WATERING_CAN
+from game.constants import SAMPLE_PLAYERS, WATER, WATERING_CAN
+from game.geometry import nearby_approaches
 from game.models import Goal, Observation
-from game.observation import inspect
-from runtime.errors import StopRun
+from runtime.errors import StopRun, Unreachable
 from runtime.recorder import Recorder
-from watering.evaluator import evaluate
-from watering.policy import Action, decide
+
+
+@dataclass(frozen=True)
+class Action:
+    name: str
+    args: tuple[int, ...] = ()
+
+
+def decide(goal: Goal, observation: Observation, history: list[Action]) -> Action:
+    return _decide(goal, observation, history, nearby=False)
+
+
+def decide_nearby(goal: Goal, observation: Observation, history: list[Action]) -> Action:
+    """V3 尽量减少移动。V1、V2 仍按原来的站位顺序执行。"""
+    return _decide(goal, observation, history, nearby=True)
+
+
+def _decide(goal: Goal, observation: Observation, history: list[Action], *, nearby: bool) -> Action:
+    if observation.watered(goal):
+        raise StopRun("目标已经浇过水，无需重复操作。")
+    if observation.busy or observation.stamina < 3:
+        raise StopRun("角色正忙或体力不足。")
+    slot = observation.can_slot()
+    approaches = goal.approaches()
+    if observation.position not in approaches:
+        tried = {a.args for a in history if a.name == "move"}
+        candidates = nearby_approaches(goal, observation.position) if nearby else approaches
+        for tile in candidates:
+            if tile not in tried:
+                return Action("move", tile)
+        raise Unreachable("作物四周均无法到达。")
+    if observation.slot != slot or observation.item != WATERING_CAN:
+        return Action("choose_item", (slot,))
+    facing = approaches[observation.position]
+    if observation.facing != facing:
+        return Action("turn", (facing,))
+    return Action("use")
+
+
+def evaluate(goal: Goal, before: Observation, after: Observation) -> bool:
+    """只认目标格的干湿变化，同时排除误浇其他作物。"""
+    if before.watered(goal):
+        raise StopRun("动作前作物已经浇过水。")
+    wet = after.watered(goal)
+    expected = {**before.crops, goal.tile: (goal.seed, wet)}
+    if after.crops != expected:
+        raise StopRun("其他作物状态发生变化，不能确认只浇了一株。")
+    return wet and not after.busy
 
 
 def validate(action: Action, goal: Goal, state: Observation) -> None:
@@ -50,46 +97,29 @@ def check_water_land(goal: Goal, before: Observation, after: Observation) -> Non
         raise StopRun("浇水期间地块或作物出现非预期变化。")
 
 
-class Harness:
+class WateringHarness(SkillContext):
+    """单株浇水循环。批量技能选择就近站位，单株模式保留原始顺序。"""
+
     def __init__(self, adapter: StarDojoAdapter, recorder: Recorder, policy=decide, *,
                  stop_on_timeout: bool = False):
-        self.adapter = adapter
-        self.recorder = recorder
+        super().__init__(adapter, recorder)
         self.policy = policy
         self.stop_on_timeout = stop_on_timeout
 
-    def observe(self, step: int, phase: str) -> Observation:
-        raw = self.adapter.observe()
-        state = inspect(raw)  # 先核对身份，个人存档不会写入日志或截图。
-        self.recorder.snapshot(raw, step=step, phase=phase)
-        return state
-
     def _execute(self, action: Action, step: int, target: Goal | None = None, *, v5=False) -> bool | None:
-        calls = {
-            "move": self.adapter.move,
-            "choose_item": self.adapter.choose_item,
-            "turn": self.adapter.turn,
-            "use": self.adapter.use,
-        }
-        if action.name == "use" and target is not None:
-            # 模型只能指定作物编号。坐标和种子来自本地观察，不能由模型写入指令。
-            calls["water_crop"] = self.adapter.water_crop
-            name, args = "water_crop", (*target.tile, target.seed)
-        else:
-            name, args = action.name, action.args
-        self.recorder.record("action", step=step, name=name, args=args)
+        name, args = action.name, action.args
+        if name == "use" and target is not None:
+            # 模型只能指定作物编号。坐标和种子来自本地观察。
+            name, args = WATER, (*target.tile, target.seed)
         try:
-            options = {"v5": True} if name == "water_crop" and v5 else {}
-            result = calls[name](*args, **options)
+            options = {"v5": True} if name == WATER and v5 else {}
+            return self.send(step, name, *args, **options)
         except RequestTimeout:
-            self.recorder.record("timeout", step=step, name=name)
             # 批量任务不能让不确定的动作影响下一株。保留单株模式的只读复核。
             if self.stop_on_timeout or action.name != "use":
                 raise
             print("[核实] 浇水回执超时，只回读游戏状态，不重发。")
             return None
-        self.recorder.record("ack", step=step, result=result)
-        return result
 
     def _verify_use(self, goal: Goal, before: Observation, step: int) -> Observation:
         # use 回执可能早于动画结束。进入这里后本轮绝不再发送动作。
@@ -178,3 +208,26 @@ class Harness:
                 print(f"[转向] 面向{'上右下左'[next_state.facing]}方")
             state = next_state
         raise StopRun("超过动作步数上限。")
+
+
+class WaterSkill:
+    def can_execute(self, state: Observation, goal: Goal) -> str | None:
+        if state.watered(goal):
+            return "已经浇过水"
+        if WATERING_CAN not in state.inventory or state.water_left is None or state.water_left < 1:
+            return "缺少水壶或水量不足"
+        if state.stamina < 3:
+            return "体力不足"
+        return None
+
+    def execute(self, context: SkillContext, state: Observation, goal: Goal) -> Observation:
+        harness = WateringHarness(context.adapter, context.recorder, policy=decide_nearby, stop_on_timeout=True)
+        return harness.run(goal, expected=state)
+
+    def verify(self, before: Observation, after: Observation, goal: Goal) -> dict[str, int] | None:
+        check_water_land(goal, before, after)
+        if not evaluate(goal, before, after):
+            return None
+        if before.water_left - 1 != after.water_left or before.bag != after.bag:
+            raise StopRun("浇水后水量或背包出现非预期变化。")
+        return {}
