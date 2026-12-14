@@ -133,3 +133,65 @@ class ProductionTests(TestCase):
             self.command("在B2种防风草")
         self.readonly()
         self.end("stopped")
+
+    def test_three_commands_replay_then_append(self):
+        from agent.replay import replay
+
+        first = self.command("在上排种三格羽衣甘蓝")
+        replay(self.root, self.directory.name)
+        self.assertEqual(len([s for s in first if s["skill"] == "plant_seed"]), 3)
+        self.command("检查还有哪些没种完")
+        self.readonly()
+        self.assertEqual(self.command("在上排种三格羽衣甘蓝"), [])
+        self.model.complete.assert_not_called()
+        self.readonly()
+        self.end("success")
+        more = self.command("再种两格")
+        self.assertEqual(sum(s["inventory_delta"].get("477", 0) for s in more), -2)
+        self.assertTrue({s["target"] for s in first}.isdisjoint(s["target"] for s in more))
+
+    def test_resume_committed_seed_after_interruption(self):
+        from agent.production_memory import ProductionMemory
+
+        original = ProductionMemory.save
+
+        def interrupt(memory, raw, cp, **kwargs):
+            original(memory, raw, cp, **kwargs)
+            if cp.done["B4"] == ["till_soil", "plant_seed"]:
+                raise KeyboardInterrupt
+
+        with patch.object(ProductionMemory, "save", interrupt), self.assertRaises(KeyboardInterrupt):
+            self.command("在B4种防风草")
+        self.assertEqual(self.farm.bag[5]["Quantity"], 14)
+        self.end("stopped")
+        self.command("继续", True)
+        self.readonly()
+        done = self.command("继续")
+        self.assertEqual([s["skill"] for s in done], ["water_crop"])
+        self.game.plant_seed.assert_not_called()
+        self.model.complete.assert_not_called()
+        self.assertEqual(self.farm.bag[5]["Quantity"], 14)
+        self.end("success")
+
+    def test_unverified_and_changed_state_not_retried(self):
+        self.game.plant_seed.side_effect = RequestTimeout("无回执")
+        task = "种B5防风草"
+        with self.assertRaises(RequestTimeout):
+            self.command(task)
+        for text in ("继续", task):
+            with self.assertRaisesRegex(StopRun, "未确认"):
+                self.command(text)
+            self.readonly()
+            self.model.complete.assert_not_called()
+        self.farm.raw["LoadId"] = "b" * 32
+        with self.assertRaisesRegex(StopRun, "没有可核实"):
+            self.command("继续")
+        self.readonly()
+
+    def test_previous_success_cannot_authorize_more_work_after_drift(self):
+        self.command(AUTO)
+        self.farm.bag[5]["Quantity"] -= 1
+        with self.assertRaises(StopRun):
+            self.command(AUTO)
+        self.readonly()
+        self.model.complete.assert_not_called()

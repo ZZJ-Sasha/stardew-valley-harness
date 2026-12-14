@@ -2,7 +2,7 @@
 
 from collections import Counter
 from contextlib import closing
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, replace
 from time import monotonic
 
 from watering.adapter import AdapterError, StarDojoAdapter
@@ -13,6 +13,7 @@ from watering.recorder import Recorder
 from .batch import MAX_PLANS
 from .model import Bailian, Response
 from .production import ProductionTask, PLANT, WATER, cost, max_batch, unavailable
+from .production_memory import Checkpoint, ProductionMemory
 from .production_plan import parse_production, request, validate
 from .runner import finish
 from .skills import SkillExecutor, Unavailable
@@ -20,16 +21,6 @@ from .world import Farm
 
 LABELS = {"clear_weeds": "清杂草", "clear_twig": "清树枝", "clear_stone": "清石块",
           "till_soil": "锄地", PLANT: "播种", WATER: "浇水"}
-
-
-@dataclass
-class Checkpoint:
-    text: str
-    task: ProductionTask
-    steps: dict[str, list[str]]
-    done: dict[str, list[str]]
-    run_id: str
-    expected: int
 
 
 def land_report(farm: Farm) -> str:
@@ -64,6 +55,7 @@ class ProductionRunner:
     def __init__(self, adapter: StarDojoAdapter, model: Bailian | None, log: Recorder):
         self.adapter, self.model, self.log = adapter, model, log
         self.executor = SkillExecutor(adapter, log)
+        self.memory = ProductionMemory(log.directory.parent)
 
     def observe(self, phase: str) -> tuple[dict, Farm]:
         raw = self.adapter.observe()
@@ -116,17 +108,39 @@ class ProductionRunner:
             todo = remaining(self.cp) if self.cp and not preview else {}
             pending = [dict(target=n, skill=s) for n, chain in todo.items() for s in chain]
             finish(self.log, status, reason, self.completed, self.calls, self.replies, start,
-                   skipped=self.skipped, pending=pending)
+                   skipped=self.skipped, pending=pending, production=True)
         return self.completed
 
     def _run(self, text, preview):
         raw, farm = self.observe("production_start")
         self.report("land_survey", land_report(farm))
-        task = parse_production(text)
+        task = ProductionTask("resume") if text.strip() == "继续" else parse_production(text)
         if not task:
             raise StopRun("请指定生产任务。")
         if task.mode == "survey":
+            self.survey_progress(raw)
             return "success", "已检查土地，未操作游戏。"
+        previous = self.memory.previous_text(raw)
+        if task.mode == "resume" or (not task.extra and previous and parse_production(previous) == task):
+            cp = self.memory.latest(raw)
+            if cp is None:
+                raise StopRun("本次读档没有可核实的生产任务，请重新指定任务。")
+            self.cp = cp
+            todo = remaining(cp)
+            self.report("production_resume", f"[上批] {cp.run_id} · 锁定 {' '.join(cp.steps)}"
+                        + ("\n" + describe(todo) if todo else ""), source=cp.run_id, remaining=todo)
+            if not todo:
+                if len(cp.steps) < cp.expected:
+                    return "partial", f"原批次完成 {len(cp.steps)}/{cp.expected} 格，未扩大范围。"
+                return "success", f"原批次 {cp.expected} 格均已核实，无需操作。"
+            if preview:
+                return "preview", "仅展示上批剩余步骤，没有发送动作。"
+            return self.execute(raw, farm)
+        if task.extra and not task.seed:
+            last = self.memory.latest(raw)
+            if not last or not last.task.seed:
+                raise StopRun("没有可沿用的品种，请指定防风草或羽衣甘蓝。")
+            task = replace(task, seed=last.task.seed)
         jobs = task.jobs(farm)
         expected = task.quantity or len(jobs)
         count = max_batch(farm.state, jobs, task.seed, expected)
@@ -138,7 +152,21 @@ class ProductionRunner:
         self.cp = Checkpoint(text, task, selected, {n: [] for n in selected}, self.log.directory.name, expected)
         if preview:
             return "preview", "仅展示计划，没有发送动作。"
+        self.memory.save(raw, self.cp)
         return self.execute(raw, farm)
+
+    def survey_progress(self, raw):
+        try:
+            cp = self.memory.latest(raw)
+        except StopRun as exc:
+            self.report("production_resume", f"[上批] {exc}")
+            return
+        if cp is None:
+            self.report("production_resume", "[上批] 本局尚未记录生产进度。")
+            return
+        todo = remaining(cp)
+        self.report("production_resume", f"[上批] 已完成 {len(cp.steps)-len(todo)}/{cp.expected} 格"
+                    + ("\n" + describe(todo) if todo else ""), source=cp.run_id, remaining=todo)
 
     def shortage(self, task, state, jobs, expected, count):
         reasons = set()
@@ -167,8 +195,11 @@ class ProductionRunner:
                 try:
                     if reason:
                         raise Unavailable(reason)
+                    # 即使进程在发包后被终止，下一次也不会沿用旧记录重发未核实的动作。
+                    self.memory.save(raw, cp, uncertain=True)
                     result = self.executor.perform(skill, goal, state)
                 except (Unavailable, Unreachable) as exc:
+                    self.memory.save(raw, cp)
                     self.skipped.append(dict(target=name, skill=skill, reason=str(exc)))
                     self.report("production_skip", f"[跳过] {name} · {exc}")
                     if isinstance(exc, Unreachable) and todo and self.calls < MAX_PLANS:
@@ -185,6 +216,7 @@ class ProductionRunner:
                     raise StopRun("步骤回读与已核验结果不一致，停止后续生产。")
                 state = fresh.state
                 cp.done[name].append(skill)
+                self.memory.save(raw, cp)
                 done = dict(target=name, skill=skill, result="success", inventory_delta=result.inventory_delta)
                 self.completed.append(done)
                 self.report("production_step", f"[验证] {name} · {LABELS[skill]} · 体力 {state.stamina:g}"

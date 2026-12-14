@@ -119,13 +119,18 @@ def main() -> int:
                     from agent.care import parse_care
                     from agent.care_runner import CareRunner
                     from agent.choices import offer
+                    from agent.production_memory import ProductionMemory
                     from agent.production_plan import parse_production
                     from agent.production_runner import ProductionRunner
                     from agent.session import SessionMemory
                     previous = None
+                    production = parse_production(args.task)
                     if args.task.strip() == "继续":
-                        previous = SessionMemory(RUNS).latest(adapter.observe())
-                    if parse_production(args.task):
+                        raw = adapter.observe()
+                        production = ProductionMemory(RUNS).previous_text(raw)
+                        if not production:
+                            previous = SessionMemory(RUNS).latest(raw)
+                    if production:
                         runner = ProductionRunner(adapter, None, log)
                     elif parse_care(args.task) or (previous and previous.get("version") == 4):
                         runner = CareRunner(adapter, None, log)

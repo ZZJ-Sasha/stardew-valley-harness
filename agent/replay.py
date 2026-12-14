@@ -109,6 +109,9 @@ def _render(entry: dict, directory: Path, *, care: bool = False) -> str:
     event = entry["event"]
     if event == "task_start":
         return f"[任务] {entry['task']} · {entry['mode']}"
+    if event in ("production_plan", "production_step", "production_report", "production_skip",
+                 "production_limit", "land_survey", "production_resume"):
+        return entry["message"]
     if event == "farm_survey":
         return _survey(entry)
     if event == "care_plan":
@@ -155,7 +158,8 @@ def _render(entry: dict, directory: Path, *, care: bool = False) -> str:
     if event == "snapshot":
         return _snapshot(entry, directory)
     if event == "action":
-        labels = {"move": "移动", "turn": "转向", "choose_item": "选工具", "use": "使用", **_SKILLS}
+        labels = {"move": "移动", "turn": "转向", "choose_item": "选工具", "use": "使用",
+                  "clear_tile": "清理", "till_soil": "锄地", "plant_seed": "播种", **_SKILLS}
         args = ", ".join(map(str, entry["args"]))
         return f"[步骤 {entry['step']}] {labels.get(entry['name'], '')} {entry['name']}({args})"
     if event == "ack":
@@ -172,7 +176,10 @@ def _render(entry: dict, directory: Path, *, care: bool = False) -> str:
             raise ValueError
         # 新版也能执行旧浇水任务。优先依据完成记录形状，空列表再参考任务版本。
         mixed = isinstance(completed[0], dict) if completed else care or "skipped" in entry or "pending" in entry
-        if mixed:
+        if entry.get("production"):
+            work = (f"[本次] 完成 {len(completed)} 个生产步骤 · "
+                    f"待处理 {len(entry['pending'])} 步 · 跳过 {len(entry['skipped'])} 格")
+        elif mixed:
             work = format_work(completed, entry.get("skipped", []), entry.get("pending", []))
         else:
             work = "[完成目标] " + (", ".join(completed) or "无")
