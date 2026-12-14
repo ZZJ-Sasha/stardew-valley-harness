@@ -34,16 +34,19 @@ class Task:
     minimum_stamina: int = 1
     minimum_water: int = 0
     maximum_water: int | None = None
+    edge: str | None = None
 
     def continuation(self, previous: dict | None) -> "Task":
         if self.mode != "next":
             return self
-        if not previous and self.scope == "all" and self.strategy == "auto":
+        if not previous and (self.scope == "all" or self.quantity is None):
             raise StopRun("没有匹配的上一批，请指定范围，例如“从上排右边再浇三株”。")
         prev = previous or {}
+        if prev.get("mode") in ("ids", "middle", "alternate") and (self.scope == "all" or not self.quantity):
+            raise StopRun("上一批是点名、中间或隔株任务，请明确指定下一批的行和数量。")
         scope = prev.get("scope", "all") if self.scope == "all" else self.scope
         strategy = prev.get("strategy", "auto") if self.strategy == "auto" else self.strategy
-        return replace(self, scope=scope, strategy=strategy,
+        return replace(self, scope=scope, strategy=strategy, edge=self.edge or prev.get("edge"),
                        quantity=self.quantity or prev.get("quantity"),
                        minimum_water=max(self.minimum_water, prev.get("minimum_water", 0)),
                        minimum_stamina=max(self.minimum_stamina, prev.get("minimum_stamina", 1)),
@@ -55,9 +58,11 @@ def parse_task(text: str) -> Task:
     s = re.sub(r"\s+", "", text).upper()
     if not s or len(text) > 200 or not text.isprintable() or "SK-" in s:
         raise StopRun("请输入不含密钥、不超过 200 字的单行任务。")
-    # 只查询的命令不能因为含有“浇水”两个字而触发动作。
-    if re.search(r"检查|查看|还有多少|有没有|哪些|几株没|报告", s) and not re.search(
-            r"补上|补浇|浇完|浇好|浇一下", s):
+    # “查看是否浇完”只盘点，复合指令必须明确要求动手补漏。
+    if re.search(r"是否|了吗|了没|[?？]", s):
+        return Task("report")
+    if re.search(r"检查|查看|看看|还有多少|有没有|哪些|几株没|报告", s) and not re.search(
+            r"(?:把|将).*(?:补上|补浇|浇完|浇好)|[，,再并]补浇", s):
         return Task("report")
     s = s.replace("不耗尽体力", "保留1点体力").replace("没有浇水的", "缺水的")
     if re.search(r"不|禁止|别浇|取消|跳过|除了|排除|勿|采收|收获|买|卖|过夜|播种|砍|最远|半|[0-9][.～~至－/-]", s):
@@ -89,9 +94,9 @@ def parse_task(text: str) -> Task:
         direction = "snake"
     elif "近" in s or "少走" in s:
         direction = "nearest_first"
-    elif re.search(r"从?右[往到向]左", s):
+    elif re.search(r"右[往到向]左|[往向]左", s):
         direction = "right_to_left"
-    elif re.search(r"从?左[往到向]右", s):
+    elif re.search(r"左[往到向]右|[往向]右", s):
         direction = "left_to_right"
     elif "左" in s and "右" in s:
         raise StopRun("方向不明确。")
@@ -99,7 +104,14 @@ def parse_task(text: str) -> Task:
         direction = "right_to_left"
     elif "左" in s:
         direction = "left_to_right"
-    options = dict(scope=scope, strategy=direction, **bounds)
+    # 选哪一边与采用哪种走法可以不同。“最右三株，按蛇形走”不能变成最左三株。
+    edge = None
+    if direction in ("nearest_first", "snake"):
+        if "最右" in s:
+            edge = "right_to_left"
+        elif "最左" in s:
+            edge = "left_to_right"
+    options = dict(scope=scope, strategy=direction, edge=edge, **bounds)
     ids = re.findall(r"[A-Z][0-9]+", s)
     if ids:
         if (len(set(ids)) != len(ids) or any(not re.fullmatch("A[1-9]|B[1-7]", n) for n in ids)
@@ -120,6 +132,8 @@ def parse_task(text: str) -> Task:
         if not rows or not n or n % 2 == 0:
             raise StopRun("请指定一排和奇数株，例如“上排中间三株”。")
         return Task("middle", quantity=n, **options)
+    if not n and re.search(r"全部|所有|全田|浇完|剩下|漏浇", s):
+        return Task("fill", **options)
     if re.search("再浇|再来|继续|接着", s):
         return Task("next", quantity=n, **options)
     if n is not None:
@@ -154,10 +168,12 @@ def targets(task: Task, farm: Farm) -> Targets:
         # 固定边界先选格子再补漏。“再浇”和距离优先先筛干株，才不会停在旧目标上。
         if task.mode in ("count", "next"):
             crops = [c for c in crops if c["id"] in dry]
-        if task.strategy == "nearest_first":
+        rank = task.edge or task.strategy
+        if rank == "nearest_first":
             crops.sort(key=lambda c: c["distance"])
-        elif task.strategy in ("right_to_left", "left_to_right"):
-            crops.sort(key=lambda c: (c["id"][0], (-1 if task.strategy == "right_to_left" else 1) * c["position"][0]))
+        elif rank in ("right_to_left", "left_to_right"):
+            sign = -1 if rank == "right_to_left" else 1
+            crops.sort(key=lambda c: (c["id"][0], sign * c["position"][0]))
         names = [c["id"] for c in crops]
         if task.quantity:
             names = names[:task.quantity]

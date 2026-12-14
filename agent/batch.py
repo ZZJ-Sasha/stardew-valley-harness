@@ -94,6 +94,7 @@ class BatchRunner:
 
     def _run(self, text: str, preview: bool) -> tuple[str, str]:
         task = parse_task(text)
+        original_task = text
         raw, farm = self._observe("planning")
         if task.mode == "report":
             self._survey(farm)
@@ -129,11 +130,11 @@ class BatchRunner:
         limit = capacity(task, state)
         if not limit:
             raise StopRun("水量或体力已达到保留值，本次不执行。")
-        self.log.record("scope", task=asdict(task), dry=list(selected.dry), satisfied=list(selected.satisfied))
         # 未指定方向的数量任务让策略决定从哪侧开始，明确的格子和距离边界保持固定。
         pool = list(selected.dry)
         if task.mode == "count" and task.strategy == "auto":
             pool = list(targets(replace(task, quantity=None), farm).dry)
+        self.log.record("scope", task=asdict(task), dry=pool, satisfied=list(selected.satisfied))
         strategy = self._plan(text, task, farm, pool)
         count = min(limit, len(selected.dry))
         order = route(farm, pool, strategy)[:count]
@@ -154,9 +155,10 @@ class BatchRunner:
         if capped and not (task.minimum_stamina > 1 or task.minimum_water or task.maximum_water is not None):
             return "partial", f"可用资源不足，仅完成 {count} 株。"
         # 只保存整批成功后的真实末帧。查询、预览、未确认和失败均不覆盖成功任务。
-        self.session.remember(final_raw, text, asdict(replace(task, strategy=strategy)),
+        self.session.remember(final_raw, original_task, asdict(replace(task, strategy=strategy)),
                               self.done, self.log.directory.name)
-        return "success", f"已验证新浇 {count} 株，剩余干株 {len(final.dry)}。"
+        notice = "已达到本批资源预算。" if capped else ""
+        return "success", f"已验证新浇 {count} 株，剩余干株 {len(final.dry)}。{notice}"
 
     def _execute(self, task: Task, memory: TaskMemory, order: list[str], state: Observation) -> None:
         while order:

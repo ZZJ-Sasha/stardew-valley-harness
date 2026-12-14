@@ -35,9 +35,10 @@ def _options(task: Task, farm: Farm, satisfied: tuple[str, ...]) -> list[tuple[s
     if scope == "all" and len(rows) == 1:
         scope = next(iter(rows))
     dry_here = [name for name in farm.dry if name.startswith(scope)]
+    side = task.edge or task.strategy
     if (task.mode == "fixed" and task.quantity and task.quantity < len(dry_here)
-            and task.strategy in ("right_to_left", "left_to_right")):
-        direction = "左" if task.strategy == "right_to_left" else "右"
+            and side in ("right_to_left", "left_to_right")):
+        direction = "左" if side == "right_to_left" else "右"
         add(replace(task, mode="next", scope=scope, ids=()),
             "继续往" + direction + "浇{count}株（{ids}）")
 
