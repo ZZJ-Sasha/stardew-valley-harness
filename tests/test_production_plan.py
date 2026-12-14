@@ -2,7 +2,7 @@ import json
 from dataclasses import replace
 from unittest import TestCase
 
-from agent.production_plan import request, validate
+from agent.planning.production import request, validate
 from agent.tasks.production import ProductionTask, parse_production
 from game.farm import Farm
 from game.observation import inspect

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from agent.llm.bailian import MODEL, Response
 from agent.llm.prompts import CARE
-from agent.routes import route
+from agent.planning.farm_routes import route
 from agent.tasks.care import SKILLS, CareTask
 from agent.tasks.watering import STRATEGIES
 from game.constants import WATER, WATERING_CAN

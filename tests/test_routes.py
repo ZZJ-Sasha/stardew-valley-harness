@@ -1,7 +1,7 @@
 from dataclasses import replace
 from unittest import TestCase
 
-from agent.routes import STRATEGIES, route
+from agent.planning.farm_routes import STRATEGIES, route
 from game.farm import Farm
 from game.models import Observation
 from runtime.errors import StopRun, Unreachable

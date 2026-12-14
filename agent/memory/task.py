@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 
-from agent.planner import Decision, Intent, check_instruction, target_pool
+from agent.planning.single import Decision, Intent, check_instruction, target_pool
 from game.farm import Farm
 from runtime.errors import StopRun
 

@@ -4,7 +4,8 @@ from copy import deepcopy
 from unittest import TestCase
 from unittest.mock import Mock, call, patch
 
-from agent.navigation import Travel, route
+from agent.navigation import Travel
+from agent.planning.map_routes import route
 from game.adapter import AdapterError, RequestTimeout, StarDojoAdapter
 from game.world import inspect_world
 from runtime.errors import StopRun

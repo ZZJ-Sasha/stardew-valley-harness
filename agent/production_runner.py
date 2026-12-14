@@ -8,6 +8,7 @@ from time import monotonic
 from agent.batch import MAX_PLANS
 from agent.llm.bailian import Bailian, Response
 from agent.memory.production import Checkpoint, ProductionMemory
+from agent.planning.production import request, validate
 from agent.preflight.production import (
     analyze_production,
     cost,
@@ -16,7 +17,6 @@ from agent.preflight.production import (
     remaining,
     unavailable,
 )
-from agent.production_plan import request, validate
 from agent.runner import finish
 from agent.skills import SkillExecutor, Unavailable
 from game.adapter import AdapterError, StarDojoAdapter

@@ -3,7 +3,7 @@
 from time import monotonic
 from uuid import uuid4
 
-from agent.navigation import route
+from agent.planning.map_routes import route
 from game.adapter import AdapterError
 from runtime.errors import StopRun
 

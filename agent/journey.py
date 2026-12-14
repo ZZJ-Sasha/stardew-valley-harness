@@ -5,7 +5,8 @@ from typing import Callable
 
 from agent.memory.journey import Journey, JourneyMemory, field_signature, resources
 from agent.memory.production import Checkpoint
-from agent.navigation import Travel, route
+from agent.navigation import Travel
+from agent.planning.map_routes import route
 from agent.preflight.journey import Budget, JourneyAnalysis, analyze_journey, budget
 from agent.preflight.production import land_report, remaining, unavailable
 from agent.production_runner import ITEMS, ProductionRunner, describe

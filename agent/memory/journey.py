@@ -8,7 +8,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from agent.memory.production import Checkpoint, check_progress
-from agent.navigation import route
+from agent.planning.map_routes import route
 from agent.tasks.journey import parse_journey
 from agent.tasks.production import ProductionTask
 from game.constants import PLANT

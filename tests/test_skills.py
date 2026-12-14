@@ -2,7 +2,7 @@ from dataclasses import replace
 from unittest import TestCase
 from unittest.mock import Mock
 
-from agent.routes import route
+from agent.planning.farm_routes import route
 from agent.skills import SkillExecutor, Unavailable
 from game.constants import GRAB, SCYTHE, WATER
 from game.farm import Farm
