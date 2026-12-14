@@ -114,7 +114,7 @@ def _render(entry: dict, directory: Path, *, care: bool = False) -> str:
         return f"[任务] {entry['task']} · {entry['mode']}"
     if event in ("production_plan", "production_step", "production_report", "production_skip",
                  "production_limit", "land_survey", "production_resume", "navigation", "shop",
-                 "journey_plan", "journey_step", "journey_report"):
+                 "journey_plan", "journey_step", "journey_report", "journey_progress", "waiting_open"):
         return entry["message"]
     if event == "farm_survey":
         return _survey(entry)

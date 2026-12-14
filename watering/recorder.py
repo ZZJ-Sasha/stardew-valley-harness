@@ -7,6 +7,9 @@ import tempfile
 import zlib
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Callable
+
+from .evaluator import StopRun
 
 
 def _pick(data: dict, *fields: str) -> dict:
@@ -81,16 +84,26 @@ def _screenshot_png(raw: dict) -> bytes:
 
 
 class Recorder:
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, *, notify: Callable[[dict], None] | None = None,
+                 cancelled: Callable[[], bool] | None = None):
         root.mkdir(parents=True, exist_ok=True)
         prefix = datetime.now().strftime("%Y%m%d-%H%M%S-")
         self.directory = Path(tempfile.mkdtemp(prefix=prefix, dir=root))
         self._counter = 0
+        self.notify = notify
+        self.cancelled = cancelled
+
+    def check_stop(self) -> None:
+        """只在执行器确认上一项已结算、下一项尚未开始时调用。"""
+        if self.cancelled and self.cancelled():
+            raise StopRun("已按要求停止后续操作。")
 
     def record(self, event: str, **details) -> None:
         entry = {**details, "time": datetime.now(timezone.utc).isoformat(), "event": event}
         with (self.directory / "events.jsonl").open("a", encoding="utf-8") as stream:
             stream.write(json.dumps(entry, ensure_ascii=False, allow_nan=False) + "\n")
+        if self.notify:
+            self.notify(entry)
 
     def snapshot(self, raw: dict, **details) -> None:
         self._counter += 1

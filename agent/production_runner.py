@@ -77,6 +77,7 @@ class ProductionRunner:
         print(message)
 
     def plan(self, text, task, farm, jobs, count, *, incoming=0) -> dict[str, list[str]]:
+        self.log.check_stop()
         req = request(text, task, farm, jobs, count, incoming=incoming)
         self.calls += 1
         self.log.record("model_request", round=self.calls, request=req)
@@ -141,7 +142,8 @@ class ProductionRunner:
             self.cp = cp
             todo = remaining(cp)
             self.report("production_resume", f"[上批] {cp.run_id} · 锁定 {' '.join(cp.steps)}"
-                        + ("\n" + describe(todo) if todo else ""), source=cp.run_id, remaining=todo)
+                        + ("\n" + describe(todo) if todo else ""), source=cp.run_id, remaining=todo,
+                        resolved=len(cp.steps) - len(todo), expected=cp.expected)
             if not todo:
                 if len(cp.steps) < cp.expected:
                     return "partial", f"原批次完成 {len(cp.steps)}/{cp.expected} 格，其他地块请另行指定。"
@@ -171,6 +173,7 @@ class ProductionRunner:
         raw, current = self.observe("production_locked")
         if current.state != farm.state:
             raise StopRun("模型规划期间农场已改变，未开始生产。")
+        self.log.check_stop()
         self.memory.save(raw, self.cp)
         return self.execute(raw, farm)
 
@@ -215,6 +218,7 @@ class ProductionRunner:
                     if reason:
                         raise Unavailable(reason)
                     # 即使进程在发包后被终止，下一次也不会沿用旧记录重发未核实的动作。
+                    self.log.check_stop()
                     self.memory.save(raw, cp, uncertain=True)
                     result = self.executor.perform(skill, goal, state)
                 except (Unavailable, Unreachable) as exc:
@@ -240,7 +244,7 @@ class ProductionRunner:
                 self.completed.append(done)
                 delta = "".join(f" · {ITEMS.get(k, k)} {v:+d}" for k, v in result.inventory_delta.items())
                 self.report("production_step", f"[验证] {name} · {LABELS[skill]} · 体力 {state.stamina:g}{delta}",
-                            **done)
+                            resolved=len(cp.steps) - len(remaining(cp)), expected=cp.expected, **done)
             print(f"[进度] 已完成 {len(cp.steps) - len(remaining(cp))}/{cp.expected} 格")
 
         _, final = self.observe("production_end")

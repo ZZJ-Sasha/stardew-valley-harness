@@ -179,8 +179,12 @@ class Travel:
     def _wait(self, before: World) -> tuple[dict, World]:
         self._report("navigation", f"[等待] 当前 {before.time//100:02}:{before.time%100:02}，等待 09:00 营业。")
         deadline = time.monotonic() + 210
+        current = before
         while time.monotonic() < deadline:
             # 每次仅请求游戏自然推进五秒。中断后无需额外动作，插件自动恢复失焦暂停。
+            self.log.record("waiting_open", clock=current.time, opens=OPEN,
+                            message=f"[等候] {current.time//100:02}:{current.time%100:02} · 09:00 营业")
+            self.log.check_stop()
             self._send("wait_open")
             time.sleep(3)
             raw, current = self._current()
@@ -203,6 +207,7 @@ class Travel:
                     raise StopRun("当前不在皮埃尔营业时间内，不进入商店或跨天等待。")
             args = () if counter else (before.location, destination)
             self.log.snapshot(raw, phase="before_" + name, step=self.step + 1)
+            self.log.check_stop()
             if not counter and not attempt and on_depart:
                 # 等开门时尚未发出切图请求。发包前先记录本段，断连后只核实这条边的终点。
                 on_depart(before.location, destination)
@@ -241,12 +246,17 @@ class Travel:
         raw, now = self._current()
         return raw if now.shop else self._navigate("SeedShop", counter=True)
 
-    def buy_one(self, seed: str, price: int) -> dict:
+    def buy_one(self, seed: str, price: int, *,
+                before_send: Callable[[dict], None] | None = None) -> dict:
         raw, before = self._current()
         if (not before.shop or not OPEN <= before.time < CLOSE or type(price) is not int
                 or before.prices.get(seed) != price or before.money < price or not before.capacity(seed)):
             raise StopRun("购买前商店、营业时间、报价、余额或背包容量不符合计划。")
         self.log.snapshot(raw, phase="before_buy_seed", step=self.step + 1)
+        # 读帧与记录截图期间仍可停止。只有确定将发出交易时才落待确认记录。
+        self.log.check_stop()
+        if before_send:
+            before_send(raw)
         self._send("buy_seed", seed, price)
         raw = self.adapter.observe()
         after = inspect_world(raw)
@@ -262,6 +272,7 @@ class Travel:
         if not before.shop:
             return raw
         self.log.snapshot(raw, phase="before_shop_close", step=self.step + 1)
+        self.log.check_stop()
         self._send("shop_close")
         raw = self.adapter.observe()
         # 关闭界面有时会比角色恢复移动早一帧，期间不再发任何操作。
