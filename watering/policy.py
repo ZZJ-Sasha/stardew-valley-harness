@@ -5,6 +5,10 @@ from dataclasses import dataclass
 from .evaluator import Goal, Observation, StopRun, WATERING_CAN
 
 
+class Unreachable(StopRun):
+    """四个站位均明确失败时，外层才可以改选其他作物。"""
+
+
 @dataclass(frozen=True)
 class Action:
     name: str
@@ -23,7 +27,7 @@ def decide(goal: Goal, observation: Observation, history: list[Action]) -> Actio
         for tile in approaches:
             if tile not in tried:
                 return Action("move", tile)
-        raise StopRun("作物四周均无法到达。")
+        raise Unreachable("作物四周均无法到达。")
     if observation.slot != slot or observation.item != WATERING_CAN:
         return Action("choose_item", (slot,))
     facing = approaches[observation.position]

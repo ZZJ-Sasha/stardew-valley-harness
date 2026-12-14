@@ -1,5 +1,5 @@
 diff --git a/StardojoMod/ModEntry.cs b/StardojoMod/ModEntry.cs
-index c4cafc2..c078d0f 100644
+index c4cafc2..f280c07 100644
 --- a/StardojoMod/ModEntry.cs
 +++ b/StardojoMod/ModEntry.cs
 @@ -13,7 +13,9 @@ using StardewValley.Tools;
@@ -48,15 +48,16 @@ index c4cafc2..c078d0f 100644
              helper.Events.Input.ButtonPressed += this.OnButtonPressed;
              helper.ConsoleCommands.Add("give_tool_1", "give the player a tool", giveTool);
              helper.ConsoleCommands.Add("tp_1", "teleport the player", tpPlayer);
-@@ -127,6 +130,7 @@ namespace observeSpaceTest
+@@ -127,7 +130,7 @@ namespace observeSpaceTest
              helper.ConsoleCommands.Add("energy_1", "choose in a dialogue", energy);
  
  
+-            Actions.initPixelData();
 +#endif
-             Actions.initPixelData();
          }
  
-@@ -209,17 +213,7 @@ namespace observeSpaceTest
+         private void energy(string command, string[] args)
+@@ -209,17 +212,7 @@ namespace observeSpaceTest
                      Monitor.Log($"Received: {data}", LogLevel.Debug);
                      LogToFile($"Received: {data}");
  
@@ -75,7 +76,7 @@ index c4cafc2..c078d0f 100644
                      object? returnValue = await HandleMessage(data);
                      if (returnValue is Byte[] returnedBytes)
                      {
-@@ -319,23 +313,46 @@ namespace observeSpaceTest
+@@ -319,23 +312,65 @@ namespace observeSpaceTest
              LogToFile($"Doing something on the main thread... message：{message}");
              object? res = null;
              var parts = message.Split('%');
@@ -84,7 +85,7 @@ index c4cafc2..c078d0f 100644
 -            string[]? args = null;
 -            if (parts.Length > 1)
 +            string methodName = parts[0];
-+            if (methodName is not ("observe_v2" or "move" or "choose_item" or "turn" or "use" or "exit_title" or "load_game_record"))
++            if (methodName is not ("observe_v2" or "move" or "choose_item" or "turn" or "use" or "water_crop" or "exit_title" or "load_game_record"))
 +                return "blocked";
 +
 +            if (methodName == "load_game_record")
@@ -109,14 +110,33 @@ index c4cafc2..c078d0f 100644
 +                    || Game1.activeClickableMenu != null || Game1.eventUp || Game1.dialogueUp || Game1.paused
 +                    || Game1.fadeToBlack || Game1.player.UsingTool || !Game1.player.canMove)
 +                    return "blocked";
-+                if (methodName == "use")
++                if (methodName is "use" or "water_crop")
 +                {
++                    // V1 的 use 仍只允许原来的固定目标。V2 必须明确指定样例中的一株作物。
 +                    var target = new Vector2(64, 18);
++                    var seedId = "472";
++                    if (methodName == "water_crop")
++                    {
++                        if (Game1.year != 1 || Game1.currentSeason != "spring" || Game1.dayOfMonth != 2
++                            || Game1.currentLocation.GetWeather().Weather != "Sun"
++                            || parts.Length != 4 || parts[1].Length != 2 || parts[2].Length != 2
++                            || !int.TryParse(parts[1], out int x) || !int.TryParse(parts[2], out int y)
++                            || !(y == 18 && x is >= 59 and <= 67 || y == 19 && x is >= 59 and <= 65)
++                            || parts[3] != (x == 59 && y == 18 ? "477" : "472"))
++                            return "blocked";
++
++                        target = new Vector2(x, y);
++                        seedId = parts[3];
++                        // 复用原生 use 动画及后台推进逻辑，只把当前选定的水壶交给游戏。
++                        methodName = "use";
++                        parts = new[] { methodName };
++                    }
++                    // 在执行这一帧复查朝向、作物和水量，拒绝过期指令或重复浇水。
 +                    if (Game1.player.CurrentTool is not WateringCan can || can.WaterLeft <= 0
 +                        || Game1.player.TilePoint.ToVector2() + Utility.DirectionsTileVectors[Game1.player.FacingDirection] != target
 +                        || !Game1.currentLocation.terrainFeatures.TryGetValue(target, out var tile)
 +                        || tile is not HoeDirt soil || soil.isWatered() || soil.crop == null
-+                        || soil.crop.dead.Value || soil.crop.netSeedIndex.Value != "472")
++                        || soil.crop.dead.Value || soil.crop.netSeedIndex.Value != seedId)
 +                        return "blocked";
 +                }
              }
@@ -134,7 +154,7 @@ index c4cafc2..c078d0f 100644
              if (method != null)
              {
                  try
-@@ -364,6 +381,7 @@ namespace observeSpaceTest
+@@ -364,6 +399,7 @@ namespace observeSpaceTest
                  {
                      Monitor.Log($"Error invoking method '{methodName}': {ex.Message}", LogLevel.Error);
                      LogToFile($"Error invoking method '{methodName}': {ex.Message}");
@@ -142,7 +162,7 @@ index c4cafc2..c078d0f 100644
  
                  }
              }
-@@ -393,6 +411,7 @@ namespace observeSpaceTest
+@@ -393,6 +429,7 @@ namespace observeSpaceTest
              
          }
  
@@ -150,7 +170,7 @@ index c4cafc2..c078d0f 100644
          private void getMousePos(string command, string[] args)
          {
              TestUtils.print_mouse_pos(this);
-@@ -418,6 +437,7 @@ namespace observeSpaceTest
+@@ -418,6 +455,7 @@ namespace observeSpaceTest
              }
          }
  
@@ -158,7 +178,7 @@ index c4cafc2..c078d0f 100644
          private void LogToFile(string message)
          {
              try
-@@ -431,6 +451,7 @@ namespace observeSpaceTest
+@@ -431,6 +469,7 @@ namespace observeSpaceTest
              }
          }
  
@@ -166,7 +186,7 @@ index c4cafc2..c078d0f 100644
          private void answerDialogue(string command, string[] args)
          {
              if (args.Length < 2)
-@@ -709,9 +730,12 @@ namespace observeSpaceTest
+@@ -709,9 +748,12 @@ namespace observeSpaceTest
  
          }
  
@@ -179,7 +199,7 @@ index c4cafc2..c078d0f 100644
          }
  
          private void StartAutoPathing(Vector2 targetTile)
-@@ -739,15 +763,31 @@ namespace observeSpaceTest
+@@ -739,15 +781,29 @@ namespace observeSpaceTest
              }
          }
  
@@ -213,12 +233,10 @@ index c4cafc2..c078d0f 100644
 -            }
 +            if (resumeOptions != null && Environment.TickCount64 >= restoreAt)
 +                RestoreFocusSetting();
-+            if (Context.IsWorldReady && Game1.uniqueIDForThisGame == 396780002 && !Context.IsMultiplayer)
-+                Actions.updatePixelData(this);
          }
  
          private void OnMenuChanged(object? sender, MenuChangedEventArgs e)
-@@ -935,4 +975,4 @@ namespace observeSpaceTest
+@@ -935,4 +991,4 @@ namespace observeSpaceTest
              };
          }
      }
@@ -272,7 +290,7 @@ index d47d4ba..8c85bb9 100644
      <Folder Include="patches\" />
      <Folder Include="common\" />
 diff --git a/StardojoMod/actions/Actions.cs b/StardojoMod/actions/Actions.cs
-index f1d6de6..cfc3ebf 100644
+index f1d6de6..ea99927 100644
 --- a/StardojoMod/actions/Actions.cs
 +++ b/StardojoMod/actions/Actions.cs
 @@ -41,7 +41,6 @@ using StardewValley.GameData.Buildings;
@@ -283,7 +301,17 @@ index f1d6de6..cfc3ebf 100644
  using System.Text;
  using System.Threading.Tasks;
  using PeterO.Cbor;
-@@ -1157,6 +1156,7 @@ namespace ActionSpace.actions
+@@ -80,8 +79,7 @@ namespace ActionSpace.actions
+
+     public static class Actions
+     {
+-        static byte[]? pixelData;
+-        static int[] currentViewport = new int[] {Game1.viewport.X, Game1.viewport.Y };
++        private static long nextCaptureWarning;
+         static int sampleRate = 100; //percentage
+         static int dayStartTimes = 0;
+
+@@ -1157,6 +1155,7 @@ namespace ActionSpace.actions
              
          }
  
@@ -291,7 +319,7 @@ index f1d6de6..cfc3ebf 100644
          public static void buy_from_shop(int index, int count, Mod mod)
          {
              count = count < 0 ? 1 : count;
-@@ -1240,6 +1240,10 @@ namespace ActionSpace.actions
+@@ -1240,6 +1239,10 @@ namespace ActionSpace.actions
             
          }
  
@@ -302,7 +330,7 @@ index f1d6de6..cfc3ebf 100644
          public static void sell_to_shop(Mod mod)
          {
  
-@@ -1593,6 +1597,7 @@ namespace ActionSpace.actions
+@@ -1593,6 +1596,7 @@ namespace ActionSpace.actions
              answer_question("upgrade_Yes", new string[] { "upgrade" });
          }
  
@@ -310,7 +338,7 @@ index f1d6de6..cfc3ebf 100644
          public static void talk(Mod mod)
          {
              Farmer player = Game1.player;
-@@ -1609,6 +1614,10 @@ namespace ActionSpace.actions
+@@ -1609,6 +1613,10 @@ namespace ActionSpace.actions
              }
          }
  
@@ -321,11 +349,13 @@ index f1d6de6..cfc3ebf 100644
          [Obsolete("Aborted,  use_item(int posX, int posY, Mod mod, int power = 0) instead")]
          public static void use_tool(int posX, int posY, Mod mod, int power = 0)
          {
-@@ -1946,6 +1955,11 @@ namespace ActionSpace.actions
+@@ -1946,6 +1954,13 @@ namespace ActionSpace.actions
  
          public class GameData
          {
 +            public bool WorldReady => true;
++            public bool WateringV2 => true;
++            public int WaterLeft { get; set; }
 +            public string SaveId { get; set; }
 +            public bool MenuOpen { get; set; }
 +            public bool PlayerBusy { get; set; }
@@ -333,10 +363,22 @@ index f1d6de6..cfc3ebf 100644
              public PlayerData Player { get; set; }
              public List<NPCData> NPCs { get; set; }
              public GameStateData GameState { get; set; }
-@@ -2239,6 +2253,10 @@ namespace ActionSpace.actions
+@@ -2078,7 +2093,8 @@ namespace ActionSpace.actions
+             Console.WriteLine("time_point_5: " + DateTime.Now.ToString("HH:mm:ss.fff"));
+             var currentMenuData = GetCurrentMenuData();
+             Console.WriteLine("time_point_6: " + DateTime.Now.ToString("HH:mm:ss.fff"));
+-            var gameMetaData = GetGameMetaData();
++            // 只在主线程收到已授权的观察请求时读取一次画面，不再每帧读取。
++            var screenshot = CaptureScreenshot(mod, out var gameMetaData);
+             Console.WriteLine("time_point_7: " + DateTime.Now.ToString("HH:mm:ss.fff"));
+             var surroundingsData = GetSurroundings(size);
+             Console.WriteLine("time_point_8: " + DateTime.Now.ToString("HH:mm:ss.fff"));
+@@ -2239,6 +2255,12 @@ namespace ActionSpace.actions
              Console.WriteLine("time_point_11: " + DateTime.Now.ToString("HH:mm:ss.fff"));
              var res = new GameData()
              {
++                // 选中水壶前也要能预检余量，背包中没有水壶时返回 -1。
++                WaterLeft = (Game1.player.CurrentTool as WateringCan ?? Game1.player.Items.OfType<WateringCan>().FirstOrDefault())?.WaterLeft ?? -1,
 +                SaveId = Game1.uniqueIDForThisGame.ToString(),
 +                MenuOpen = Game1.activeClickableMenu != null || Game1.dialogueUp || Game1.eventUp,
 +                PlayerBusy = !Game1.player.canMove || Game1.player.UsingTool || Game1.paused || Game1.fadeToBlack,
@@ -344,6 +386,103 @@ index f1d6de6..cfc3ebf 100644
                  Player = playerData,
                  NPCs = npcData,
                  // Locations = allLocationsData,
+@@ -2246,7 +2268,7 @@ namespace ActionSpace.actions
+                 Farm = farmData,
+                 // Progression = progressionData,
+                 CurrentMenuData = currentMenuData ?? new CurrentMenuData { type = "No Menu" },
+-                ScreenShot = pixelData,
++                ScreenShot = screenshot,
+                 // Doors = doorCoordinates,
+                 Buildings = buildingsData,
+                 Crops = cropCoordinates,
+@@ -2903,14 +2925,6 @@ namespace ActionSpace.actions
+             return tileInfoList;
+         }
+
+-        private static GameMetaData GetGameMetaData()
+-        {
+-            return new GameMetaData
+-            {
+-                ViewportSize = new[] { Game1.viewport.Width, Game1.viewport.Height }
+-            };
+-        }
+-
+         public class ChestItem
+         {
+             public string? Name { get; set; }
+@@ -3035,46 +3049,44 @@ namespace ActionSpace.actions
+             }
+         }
+
+-        public static void initPixelData()
+-        {
+-            pixelData = new byte[Game1.viewport.Width * Game1.viewport.Height * 4];
+-        }
+-
+         public static void initSampleRate(int rate)
+         {
+             sampleRate = rate;
+         }
+
+-        public static void updatePixelData(Mod mod)
++        private static byte[]? CaptureScreenshot(Mod mod, out GameMetaData metadata)
+         {
++            // 截图与尺寸必须来自同一次成功读取。过渡或失败时丢弃本帧，不能沿用上一帧。
++            metadata = new GameMetaData { ViewportSize = new[] { 0, 0 } };
++            if (!Context.IsWorldReady || Context.IsMultiplayer || Game1.uniqueIDForThisGame != 396780002
++                || Game1.player.Name != "Agent Farming" || Game1.currentLocation?.Name != "Farm"
++                || Game1.fadeToBlack || Random.Shared.Next(100) >= sampleRate)
++                return null;
++
+             try
+             {
+-                var random = new Random();
+-                var f = random.Next(0, 100);
+-                if (pixelData == null)
+-                {
+-                    mod.Monitor.Log("pixel data is empty");
+-                    return;
+-                }
+-                if (f >= sampleRate)
+-                {
+-                    return;
+-                }
++                // 改变窗口大小或缩放后，地图视口与显卡实际输出的像素尺寸可能不同。
++                var device = Game1.graphics.GraphicsDevice;
++                device.SetRenderTarget(null);
++                var buffer = device.PresentationParameters;
++                int width = buffer.BackBufferWidth, height = buffer.BackBufferHeight;
++                // 预留 Base64 和状态 JSON 的空间，避免过大截图超过客户端的 64 MiB 上限。
++                if (width <= 0 || height <= 0 || width > 8192 || height > 8192 || (long)width * height > 11 * 1024 * 1024)
++                    return null;
+
+-                int width = Game1.viewport.Width;
+-                int height = Game1.viewport.Height;
+-                Game1.graphics.GraphicsDevice.SetRenderTarget(null);
+-                if (width != currentViewport[0] || height != currentViewport[1])
+-                {
+-                    pixelData = new byte[Game1.viewport.Width * Game1.viewport.Height * 4];
+-                    currentViewport[0] = Game1.viewport.Width;
+-                    currentViewport[1] = Game1.viewport.Height;
+-                }
+-                Game1.graphics.GraphicsDevice.GetBackBufferData(pixelData);
++                var pixels = new byte[width * height * 4];
++                device.GetBackBufferData(pixels);
++                metadata.ViewportSize = new[] { width, height };
++                return pixels;
+             }
+             catch (Exception ex)
+             {
+-                mod.Monitor.Log($"Error capturing pixelData: {ex.Message}", LogLevel.Error);
++                if (Environment.TickCount64 >= nextCaptureWarning)
++                {
++                    nextCaptureWarning = Environment.TickCount64 + 30000;
++                    mod.Monitor.Log($"读取游戏画面失败，本次只返回状态：{ex.Message}", LogLevel.Warn);
++                }
++                return null;
+             }
+         }
+     }
 diff --git a/StardojoMod/actions/ActionsAPI.cs b/StardojoMod/actions/ActionsAPI.cs
 index bfc3478..a2da6e4 100644
 --- a/StardojoMod/actions/ActionsAPI.cs

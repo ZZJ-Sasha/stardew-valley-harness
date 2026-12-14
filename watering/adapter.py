@@ -92,3 +92,11 @@ class StarDojoAdapter:
 
     def use(self) -> None:
         self._ack("use")
+
+    def water_crop(self, x: int, y: int, seed: str) -> None:
+        # 动态目标必须来自受限实验田，水壶朝向及土壤状态再由插件当帧复查。
+        _check_int("作物 Y", y, 18, 19)
+        _check_int("作物 X", x, 59, 67 if y == 18 else 65)
+        if seed != ("477" if (x, y) == (59, 18) else "472"):
+            raise AdapterError("目标作物与原始实验田不一致。")
+        self._ack(f"water_crop%{x}%{y}%{seed}")

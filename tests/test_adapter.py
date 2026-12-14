@@ -48,6 +48,15 @@ class AdapterTests(unittest.TestCase):
             self.adapter.use()
         self.sock.sendall.assert_called_once_with(b"use")
 
+    def test_dynamic_target_and_boundaries(self):
+        self.sock.recv.return_value = b"Message received<EOF>"
+        self.adapter.water_crop(59, 18, "477")
+        self.sock.sendall.assert_called_once_with(b"water_crop%59%18%477")
+        for args in [(59, 18, "472"), (67, 19, "472"), (58, 19, "472"), (64, 18, "472%use")]:
+            with self.assertRaises((AdapterError, ValueError)):
+                self.adapter.water_crop(*args)
+        self.assertEqual(self.sock.sendall.call_count, 1)
+
     def test_bad_responses_stop(self):
         self.sock.recv.side_effect = [
             b"{<EOF>", b"[]<EOF>", b"Message received<EOF>", b"error<EOF>",

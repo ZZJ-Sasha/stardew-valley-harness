@@ -110,6 +110,21 @@ class HarnessTests(unittest.TestCase):
     def events(self):
         return [event.args[0] for event in self.log.record.call_args_list]
 
+    def test_v2_timeout_only_reconciles_target(self):
+        before = dict(frame(), WateringV2=True, WaterLeft=5)
+        after = dict(frame(watered=True), WateringV2=True, WaterLeft=4)
+        run = self.harness(before, before, after)
+        self.game.water_crop.side_effect = RequestTimeout()
+        self.assertEqual(run.run(expected=inspect(before)).water_left, 4)
+        self.game.water_crop.assert_called_once_with(64, 18, "472")
+        self.game.use.assert_not_called()
+
+    def test_v2_stale_decision_rejected_before_movement(self):
+        before = dict(frame(), WateringV2=True, WaterLeft=5)
+        with self.assertRaises(StopRun):
+            self.harness(dict(before, WaterLeft=4)).run(expected=inspect(before))
+        self.assertEqual(self.game.method_calls, [call.observe()])
+
     def test_walk_select_turn_use_and_wait_for_animation(self):
         run = self.harness(
             frame((64, 15), 1, 0), frame(facing=1, slot=0), frame(facing=1),
