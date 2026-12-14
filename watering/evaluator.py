@@ -35,6 +35,8 @@ class Observation:
     stamina: float
     busy: bool
     crops: dict[Point, tuple[str, bool]]  # 坐标 -> (种子 ID，土壤是否已浇水)
+    water_left: int | None = None
+    v2: bool = False
 
     def can_slot(self) -> int:
         try:
@@ -93,15 +95,22 @@ def inspect(raw: dict) -> Observation:
             and type(stamina) in (int, float) and isfinite(stamina)
         ):
             raise ValueError
+        # V1 没有水量字段。未知水量不能当作足够，也不能拒绝旧版的单株命令。
+        v2 = raw.get("WateringV2", False)
+        water_left = raw.get("WaterLeft")
+        if type(v2) is not bool or (v2 and (type(water_left) is not int or water_left < -1)):
+            raise ValueError
         crops = {}
         for crop in raw["Crops"]:
             tile = _point(crop["position"])
             if type(crop["isDead"]) is not bool or type(crop["isWatered"]) is not bool or tile in crops:
                 raise ValueError
             if not crop["isDead"]:
+                if not isinstance(crop["id"], str) or not crop["id"].strip():
+                    raise ValueError
                 crops[tile] = (crop["id"], crop["isWatered"])
         return Observation(_point(player["Position"]), facing, inventory, slot, item,
-                           stamina, raw["PlayerBusy"], crops)
+                           stamina, raw["PlayerBusy"], crops, water_left if v2 else None, v2)
     except (KeyError, TypeError, ValueError, IndexError, OverflowError) as exc:
         raise StopRun("插件观察字段缺失或格式异常，无法安全操作。") from exc
 

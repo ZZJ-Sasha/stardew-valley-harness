@@ -17,7 +17,7 @@ def _summary(raw: dict) -> dict:
     # 保留游戏原字段名及背包空槽，便于逐步对照指令和实际状态。
     player = raw["Player"]
     return {
-        **_pick(raw, "SaveId", "MenuOpen", "PlayerBusy", "Multiplayer"),
+        **_pick(raw, "SaveId", "MenuOpen", "PlayerBusy", "Multiplayer", "WateringV2", "WaterLeft"),
         "Player": {
             **_pick(player, "Location", "FacingDirection", "Stamina"),
             "Position": _pick(player["Position"], "X", "Y"),

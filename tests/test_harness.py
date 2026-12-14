@@ -39,6 +39,17 @@ def frame(position=(64, 17), facing=2, slot=3, *, watered=False, other=False, bu
 
 
 class ObservationTests(unittest.TestCase):
+    def test_v2_requires_real_water_level_and_live_seed(self):
+        self.assertIsNone(inspect(frame()).water_left)
+        self.assertEqual(inspect(dict(frame(), WateringV2=True, WaterLeft=32)).water_left, 32)
+        for value in (True, "5", None, -2):
+            with self.assertRaises(StopRun):
+                inspect(dict(frame(), WateringV2=True, WaterLeft=value))
+        raw = frame()
+        raw["Crops"][0]["id"] = None
+        with self.assertRaises(StopRun):
+            inspect(raw)
+
     def test_macos_vector2_string(self):
         raw = frame()
         raw["Crops"][0]["position"] = "64, 18"
