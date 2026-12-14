@@ -1,13 +1,16 @@
 """真实游戏观察的读取、实验档检查和独立判分。"""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from math import isfinite
 
 Point = tuple[int, int]
 WATERING_CAN = "Watering Can"
 SAMPLE_ID = "396780002"
 SAMPLE_PLAYER = "Agent Farming"
+MIXED_ID = "496780004"
+SAMPLE_PLAYERS = {SAMPLE_ID: SAMPLE_PLAYER, MIXED_ID: "Agent V4"}
+PRODUCE = {"472": ("24", "Parsnip", "grab"), "477": ("250", "Kale", "scythe")}
 
 
 class StopRun(Exception):
@@ -26,6 +29,25 @@ class Goal:
 
 
 @dataclass(frozen=True)
+class Crop:
+    seed: str
+    product: str
+    phase: int
+    ready: bool
+    needs_water: bool
+    method: str
+    regrows: bool
+    can_store: bool = field(compare=False)  # 背包变化不能被误判为邻格变动
+
+
+@dataclass(frozen=True)
+class Stack:
+    item_id: str
+    quantity: int
+    quality: int
+
+
+@dataclass(frozen=True)
 class Observation:
     position: Point
     facing: int
@@ -37,6 +59,23 @@ class Observation:
     crops: dict[Point, tuple[str, bool]]  # 坐标 -> (种子 ID，土壤是否已浇水)
     water_left: int | None = None
     v2: bool = False
+    save_id: str = SAMPLE_ID
+    v4: bool = False
+    details: dict[Point, Crop] = field(default_factory=dict)
+    dead: frozenset[Point] = frozenset()
+    bag: tuple[Stack | None, ...] = ()
+
+    def products(self) -> dict[str, int]:
+        # 收获可能叠到旧槽位，也可能因品质不同创建新堆叠。
+        totals = {"24": 0, "250": 0}
+        for stack in self.bag:
+            if stack and stack.item_id in totals:
+                totals[stack.item_id] += stack.quantity
+        return totals
+
+    def scythe_slot(self) -> int | None:
+        return next((i for i, stack in enumerate(self.bag)
+                     if stack and stack.item_id == "47" and self.inventory[i] == "Scythe"), None)
 
     def can_slot(self) -> int:
         try:
@@ -64,18 +103,49 @@ def _point(value: dict | str) -> Point:
     return int(x), int(y)
 
 
+def _bag(items: list, size: int) -> tuple[Stack | None, ...]:
+    if type(size) is not int or not 1 <= size <= len(items) <= 36:
+        raise ValueError
+    slots = []
+    for item in items[:size]:
+        if not item or item.get("Name") is None:
+            if item and (item.get("ItemId") or item.get("Quantity")):
+                raise ValueError
+            slots.append(None)
+            continue
+        item_id, qty, quality = item["ItemId"], item["Quantity"], item["Quality"]
+        if (not isinstance(item_id, str) or not item_id or type(qty) is not int or qty <= 0
+                or type(quality) is not int or quality < 0):
+            raise ValueError
+        slots.append(Stack(item_id, qty, quality))
+    return tuple(slots)
+
+
+def _crop(raw: dict) -> Crop:
+    # 成熟度、需水性和干湿来自三个不同的游戏接口，不能由阶段号推算。
+    flags = ("ready_to_harvest", "needs_watering", "regrows", "can_store")
+    if any(type(raw[k]) is not bool for k in flags) or type(raw["current_phase"]) is not int:
+        raise ValueError
+    seed = raw["id"]
+    if seed not in PRODUCE or raw["harvest_item_id"] != PRODUCE[seed][0] or raw["harvest_method"] != PRODUCE[seed][2]:
+        raise StopRun("作物与实验田的种子、产物或采收方式不符。")
+    return Crop(seed, raw["harvest_item_id"], raw["current_phase"], raw["ready_to_harvest"],
+                raw["needs_watering"], raw["harvest_method"], raw["regrows"], raw["can_store"])
+
+
 def inspect(raw: dict) -> Observation:
-    """只接受本地构建的插件和官方样例，未知状态一律停止。"""
+    """只接受实验插件和指定的两个单人实验档。"""
     if raw.get("WorldReady") is False:
-        raise StopRun("游戏还未进入农场。请载入 Agent Farming。")
+        raise StopRun("请先载入 Agent Farming 或 Agent V4。")
     if raw.get("WorldReady") is not True or "SaveId" not in raw:
         raise StopRun("未收到存档标识。请通过 start-game.command 启动实验插件。")
-    if raw["SaveId"] != SAMPLE_ID:
-        raise StopRun("不是指定的 Agent Farming 实验存档，已停止。")
+    save_id = raw["SaveId"]
+    if not isinstance(save_id, str) or save_id not in SAMPLE_PLAYERS:
+        raise StopRun("不是指定的实验存档，已停止。")
     try:
         player, game = raw["Player"], raw["GameState"]
-        if player["Name"] != SAMPLE_PLAYER:
-            raise StopRun("不是指定的 Agent Farming 实验存档，已停止。")
+        if player["Name"] != SAMPLE_PLAYERS[save_id]:
+            raise StopRun("实验存档 ID 和角色名不匹配。")
         if raw["Multiplayer"] is not False or player["Location"] != "Farm":
             raise StopRun("只允许在单人实验农场 Farm 内操作。")
         if raw["MenuOpen"] is not False or raw["CurrentMenuData"]["type"] != "No Menu":
@@ -100,17 +170,28 @@ def inspect(raw: dict) -> Observation:
         water_left = raw.get("WaterLeft")
         if type(v2) is not bool or (v2 and (type(water_left) is not int or water_left < -1)):
             raise ValueError
-        crops = {}
+        v4 = raw.get("HarvestV4", False)
+        if type(v4) is not bool or (save_id == MIXED_ID and not v4) or (v4 and not v2):
+            raise StopRun("混合样例需要启用 V4 实验插件。")
+        bag = _bag(player["Inventory"], raw["MaxItems"]) if v4 else ()
+        if v4 and slot >= len(bag):
+            raise ValueError
+        crops, details, dead = {}, {}, set()
         for crop in raw["Crops"]:
             tile = _point(crop["position"])
-            if type(crop["isDead"]) is not bool or type(crop["isWatered"]) is not bool or tile in crops:
+            if type(crop["isDead"]) is not bool or type(crop["isWatered"]) is not bool or tile in crops or tile in dead:
                 raise ValueError
-            if not crop["isDead"]:
-                if not isinstance(crop["id"], str) or not crop["id"].strip():
-                    raise ValueError
-                crops[tile] = (crop["id"], crop["isWatered"])
+            if crop["isDead"]:
+                dead.add(tile)
+                continue
+            if not isinstance(crop["id"], str) or not crop["id"].strip():
+                raise ValueError
+            crops[tile] = (crop["id"], crop["isWatered"])
+            if v4:
+                details[tile] = _crop(crop)
         return Observation(_point(player["Position"]), facing, inventory, slot, item,
-                           stamina, raw["PlayerBusy"], crops, water_left if v2 else None, v2)
+                           stamina, raw["PlayerBusy"], crops, water_left if v2 else None, v2,
+                           save_id, v4, details, frozenset(dead), bag)
     except (KeyError, TypeError, ValueError, IndexError, OverflowError) as exc:
         raise StopRun("插件观察字段缺失或格式异常，无法安全操作。") from exc
 

@@ -17,12 +17,13 @@ def _summary(raw: dict) -> dict:
     # 保留游戏原字段名及背包空槽，便于逐步对照指令和实际状态。
     player = raw["Player"]
     return {
-        **_pick(raw, "SaveId", "MenuOpen", "PlayerBusy", "Multiplayer", "WateringV2", "WaterLeft"),
+        **_pick(raw, "SaveId", "MenuOpen", "PlayerBusy", "Multiplayer", "WateringV2", "WaterLeft",
+                "HarvestV4", "MaxItems"),
         "Player": {
             **_pick(player, "Location", "FacingDirection", "Stamina"),
             "Position": _pick(player["Position"], "X", "Y"),
             "Inventory": [
-                _pick(item, "Name", "Quantity") if item else None
+                _pick(item, "Name", "Quantity", "ItemId", "Quality") if item else None
                 for item in player["Inventory"]
             ],
             "CurrentInventory": _pick(player["CurrentInventory"], "Index", "CurrentItem"),
@@ -31,7 +32,8 @@ def _summary(raw: dict) -> dict:
         "CurrentMenuData": _pick(raw["CurrentMenuData"], "type"),
         "Crops": [
             {
-                **_pick(crop, "id", "isDead", "isWatered", "current_phase"),
+                **_pick(crop, "id", "isDead", "isWatered", "current_phase", "ready_to_harvest",
+                        "needs_watering", "harvest_method", "harvest_item_id", "regrows", "can_store"),
                 "position": (crop["position"] if isinstance(crop["position"], str)
                              else _pick(crop["position"], "X", "Y")),
             }

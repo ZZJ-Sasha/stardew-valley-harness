@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from watering.evaluator import Goal, Observation, Point, StopRun
+from watering.evaluator import Goal, Observation, Point, PRODUCE, StopRun
 
 
 # 编号绑定绝对格坐标。即使观察顺序改变、缺株或部分已浇水，A6 始终是 (64, 18)。
@@ -26,18 +26,37 @@ class Farm:
         crops = self.state.crops
         return tuple(name for name, tile in _TILES.items() if tile in crops and not crops[tile][1])
 
-    def goal(self, name: str) -> Goal:
+    def goal(self, name: str, *, require_dry: bool = True) -> Goal:
         if not isinstance(name, str) or name not in _TILES:
             raise StopRun("目标编号超出实验农田范围。")
         tile = _TILES[name]
         if tile not in self.state.crops:
             raise StopRun(f"{name} 没有存活的作物。")
         seed, watered = self.state.crops[tile]
-        if watered:
+        if require_dry and watered:
             raise StopRun(f"{name} 已经浇过水。")
         if name in self.unreachable:
             raise StopRun(f"{name} 已确认不可达。")
         return Goal(tile, seed)
+
+    def survey(self) -> dict:
+        if not self.state.v4:
+            raise StopRun("收获与综合检查需要 V4 实验插件。")
+        groups = {key: [] for key in ("harvest_crop", "harvest_with_scythe", "water_crop",
+                                      "healthy", "empty", "dead")}
+        for name, tile in _TILES.items():
+            detail = self.state.details.get(tile)
+            if not detail:
+                key = "dead" if tile in self.state.dead else "empty"
+            elif detail.ready:
+                # 同一株只分配一个技能，成熟作物即使土壤干也优先收获。
+                key = "harvest_crop" if detail.method == "grab" else "harvest_with_scythe"
+            elif detail.needs_water and not self.state.crops[tile][1]:
+                key = "water_crop"
+            else:
+                key = "healthy"
+            groups[key].append(name)
+        return groups
 
     def describe(self) -> dict:
         """只列出两排活株和操作所需状态，省略截图、个人信息和背包明细。"""
@@ -53,6 +72,12 @@ class Farm:
                 "id": name, "seed": seed, "position": list(tile), "watered": watered,
                 "distance": abs(tile[0] - x) + abs(tile[1] - y),
             })
+            if state.v4:
+                c = state.details[tile]
+                crops[-1].update(crop_name=PRODUCE[seed][1], harvest_item_id=c.product,
+                                 growth_phase=c.phase, ready_to_harvest=c.ready,
+                                 needs_watering=c.needs_water, harvest_method=c.method,
+                                 regrows=c.regrows, can_store=c.can_store)
         return {
             "map": "Farm",
             "player": {
