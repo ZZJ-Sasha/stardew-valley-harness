@@ -1,34 +1,33 @@
 """浇水与采收的后续任务共用选择入口。只有明确选择才更换范围。"""
 
-import sys
 from dataclasses import replace
+from enum import Enum
 from typing import Callable
 
 from agent.tasks.watering import Task, targets
 from game.farm import Farm
 from runtime.recorder import Recorder
 
-Chooser = Callable[[list[str]], int | None]
+
+class Choice(Enum):
+    END = "end"
+
+
+Chooser = Callable[[list[str]], int | Choice | None]
 
 
 def select(labels: list[str], log: Recorder, *, preview: bool, choose: Chooser | None) -> int | None:
     """回调与返回值均用零起始下标。终端编号和已有回放仍从 1 开始。"""
     choices = labels + ["结束任务"]
     selected = None
-    if choose is not None:
-        if labels and not preview:
-            index = choose(labels.copy())
-            if type(index) is int and 0 <= index < len(labels):
-                selected = index + 1
-    else:
-        for i, label in enumerate(choices, 1):
-            print(f"{i}. {label}")
-        if labels and not preview and sys.stdin is not None and sys.stdin.isatty():
-            try:
-                answer = input("请选择编号，回车结束任务 > ").strip()
-            except EOFError:
-                answer = ""
-            selected = next((i for i in range(1, len(choices) + 1) if str(i) == answer), None)
+    for i, label in enumerate(choices, 1):
+        print(f"{i}. {label}")
+    if labels and not preview and choose is not None:
+        index = choose(labels.copy())
+        if index is Choice.END:
+            selected = len(choices)
+        elif type(index) is int and 0 <= index < len(labels):
+            selected = index + 1
     log.record("options", choices=choices, selected=selected)
     if selected is None or selected == len(choices):
         return None

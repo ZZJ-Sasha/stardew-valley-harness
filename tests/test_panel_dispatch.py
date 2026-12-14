@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-import main
+from agent.dispatch import dispatch
 from agent.runners.choices import select
 from runtime import paths
 from runtime.errors import StopRun
@@ -34,7 +34,7 @@ class PanelDispatchTests(TestCase):
         self.events = []
         with game_lock(self.root):
             log = Recorder(self.root, notify=self.events.append, cancelled=cancelled)
-            return main.dispatch(text, farm, log, authorize=authorize, choose=choose)
+            return dispatch(text, farm, log, authorize=authorize, choose=choose)
 
     def test_explicit_root_shares_cli_lock(self):
         with patch.object(paths, "RUNS", self.root), game_lock(), self.assertRaises(StopRun):

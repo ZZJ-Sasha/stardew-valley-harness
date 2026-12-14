@@ -1,5 +1,6 @@
-"""命令行与面板预核算使用同一套任务分类，只读取已有进度。"""
+"""命令行与面板共用的任务分类和执行入口。resolve 只读，dispatch 由调用方持锁。"""
 
+from functools import partial
 from pathlib import Path
 
 from agent.memory.production import ProductionMemory
@@ -8,8 +9,10 @@ from agent.tasks.care import CareTask, parse_care
 from agent.tasks.journey import JourneyTask, handles, parse_journey
 from agent.tasks.production import ProductionTask, parse_production
 from agent.tasks.watering import Task, parse_task
+from game.adapter import StarDojoAdapter
 from game.constants import JOURNEY_ID
 from runtime.errors import StopRun
+from runtime.recorder import Recorder
 
 
 def resolve(text: str, raw: dict | None, root: Path) -> JourneyTask | ProductionTask | CareTask | Task:
@@ -27,3 +30,25 @@ def resolve(text: str, raw: dict | None, root: Path) -> JourneyTask | Production
             if previous and previous.get("version") == 4:
                 return CareTask("resume")
     return parse_production(text) or parse_care(text) or parse_task(text)
+
+
+def dispatch(text: str, adapter: StarDojoAdapter, log: Recorder, *, preview=False,
+             authorize=None, choose=None) -> list:
+    """调用方持有 game_lock。面板注入购买确认及后续任务选择，命令行保留原交互。"""
+    from agent.runners.care import CareRunner
+    from agent.runners.choices import offer
+    from agent.runners.production import ProductionRunner
+    from agent.runners.watering import BatchRunner
+
+    raw = adapter.observe() if handles(text) else None
+    task = resolve(text, raw, log.directory.parent)
+    if isinstance(task, JourneyTask):
+        from agent.runners.journey import JourneyRunner
+        runner = JourneyRunner(adapter, None, log, authorize=authorize)
+    elif isinstance(task, ProductionTask):
+        runner = ProductionRunner(adapter, None, log)
+    elif isinstance(task, CareTask):
+        runner = CareRunner(adapter, None, log, choose=choose)
+    else:
+        runner = BatchRunner(adapter, None, log, offer=partial(offer, choose=choose))
+    return runner.run(text, preview=preview)

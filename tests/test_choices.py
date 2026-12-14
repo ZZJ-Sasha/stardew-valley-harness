@@ -8,6 +8,7 @@ from agent.runners.choices import offer
 from agent.tasks.watering import Task, parse_task, targets
 from game.farm import Farm
 from game.models import Observation
+from main import terminal_choice
 from runtime.recorder import Recorder
 
 
@@ -25,13 +26,13 @@ class ChoiceTests(TestCase):
 
     def choose(self, answer, *, tty=True, preview=False):
         self.log = Mock(spec=Recorder)
-        with patch("agent.runners.choices.sys.stdin") as stdin, patch("builtins.input") as prompt, \
+        with patch("main.sys.stdin") as stdin, patch("builtins.input") as prompt, \
                 redirect_stdout(StringIO()) as output:
             stdin.isatty.return_value = tty
             prompt.return_value = answer
             if answer is EOFError:
                 prompt.side_effect = EOFError
-            result = offer(self.task, self.farm, self.log, preview=preview)
+            result = offer(self.task, self.farm, self.log, preview=preview, choose=terminal_choice)
         self.prompt = prompt
         self.output = output.getvalue()
         return result

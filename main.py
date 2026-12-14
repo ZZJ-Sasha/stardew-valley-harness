@@ -2,8 +2,9 @@
 
 import argparse
 import sys
-from functools import partial
 
+from agent.dispatch import dispatch
+from agent.runners.choices import Choice
 from agent.skills.watering import WateringHarness
 from game.adapter import AdapterError, StarDojoAdapter
 from game.constants import JOURNEY_ID, SAMPLE_PLAYERS
@@ -89,30 +90,17 @@ def observe(adapter: StarDojoAdapter) -> None:
         print(f"[目标] {goal.tile} {'已浇水' if state.watered(goal) else '尚未浇水'}")
 
 
-def dispatch(text: str, adapter: StarDojoAdapter, log: Recorder, *, preview=False,
-             authorize=None, choose=None) -> list:
-    """调用方持有 game_lock。面板注入购买确认及后续任务选择，命令行保留原交互。"""
-    from agent.dispatch import resolve
-    from agent.runners.care import CareRunner
-    from agent.runners.choices import offer
-    from agent.runners.production import ProductionRunner
-    from agent.runners.watering import BatchRunner
-    from agent.tasks.care import CareTask
-    from agent.tasks.journey import JourneyTask, handles
-    from agent.tasks.production import ProductionTask
-
-    raw = adapter.observe() if handles(text) else None
-    task = resolve(text, raw, log.directory.parent)
-    if isinstance(task, JourneyTask):
-        from agent.runners.journey import JourneyRunner
-        runner = JourneyRunner(adapter, None, log, authorize=authorize)
-    elif isinstance(task, ProductionTask):
-        runner = ProductionRunner(adapter, None, log)
-    elif isinstance(task, CareTask):
-        runner = CareRunner(adapter, None, log, choose=choose)
-    else:
-        runner = BatchRunner(adapter, None, log, offer=partial(offer, choose=choose))
-    return runner.run(text, preview=preview)
+def terminal_choice(labels: list[str]) -> int | Choice | None:
+    """终端序号从 1 开始。回车、非交互或非法输入均不扩大任务范围。"""
+    if sys.stdin is None or not sys.stdin.isatty():
+        return None
+    try:
+        answer = input("请选择编号，回车结束任务 > ").strip()
+    except EOFError:
+        return None
+    if answer == str(len(labels) + 1):
+        return Choice.END
+    return next((i for i in range(len(labels)) if answer == str(i + 1)), None)
 
 
 def command_line():
@@ -147,7 +135,7 @@ def main() -> int:
                 if args.command == "water-one":
                     WateringHarness(adapter, log).run()
                 else:
-                    dispatch(args.task, adapter, log, preview=args.command == "plan")
+                    dispatch(args.task, adapter, log, preview=args.command == "plan", choose=terminal_choice)
         return 0
     except KeyboardInterrupt:
         print("[停止] 已中断，不再发送指令。", file=sys.stderr)

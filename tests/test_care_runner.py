@@ -95,12 +95,13 @@ class CareRunnerTests(TestCase):
 
     def command(self, text=TASK, *, preview=False):
         from agent.runners.care import CareRunner
+        from main import terminal_choice
 
         self.game.reset_mock()
         self.model.reset_mock()
         log = Recorder(self.root)
         self.directory = log.directory
-        return CareRunner(self.game, self.model, log).run(text, preview=preview)
+        return CareRunner(self.game, self.model, log, choose=terminal_choice).run(text, preview=preview)
 
     def assert_end(self, status):
         last = json.loads((self.directory / "events.jsonl").read_text().splitlines()[-1])
