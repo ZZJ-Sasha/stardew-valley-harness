@@ -17,6 +17,7 @@ GAME = Path.home() / "Library/Application Support/Steam/steamapps/common/Stardew
 MOD = Path.home() / "Library/Application Support/StardewHarness/Mods/StardojoMod"
 SAVE = Path.home() / ".config/StardewValley/Saves/StarDojo_396780002"
 MIXED_SAVE = SAVE.parent / "AgentV4_496780004"
+PRODUCTION_SAVE = SAVE.parent / "AgentV5_596780005"
 
 
 def doctor(adapter: StarDojoAdapter) -> None:
@@ -37,13 +38,15 @@ def doctor(adapter: StarDojoAdapter) -> None:
         print("[文件] Agent V4 混合样例就绪")
     else:
         print("[提示] 缺少 Agent V4 混合样例，仍可使用原实验档。")
+    ready = all((PRODUCTION_SAVE / f).is_file() for f in (PRODUCTION_SAVE.name, "SaveGameInfo"))
+    print("[文件] Agent V5 生产样例就绪" if ready else "[提示] 缺少 Agent V5 生产样例。")
     raw = adapter.observe()
     print(f"[连接] 127.0.0.1:{adapter.port} 已返回观察")
     if raw.get("WorldReady") is False:
-        print("[提示] 未载入存档。综合管理选 Agent V4，原样例选 Agent Farming。")
+        print("[提示] 种植选 Agent V5，综合管理选 Agent V4，原样例选 Agent Farming。")
         return
     state = inspect(raw)
-    print(f"[插件] {'V4 采收与浇水' if state.v4 else 'V2 动态目标' if state.v2 else 'V1 单株模式'}")
+    print(f"[插件] {'V5 农业生产' if state.v5 else 'V4 采收与浇水' if state.v4 else 'V2 动态目标' if state.v2 else 'V1 单株模式'}")
     print(f"[就绪] {SAMPLE_PLAYERS[state.save_id]} · Farm {state.position}，角色{'正忙' if state.busy else '空闲'}")
 
 
@@ -60,6 +63,9 @@ def observe(adapter: StarDojoAdapter) -> None:
     if state.v4:
         from agent.world import Farm
         print(f"[分类] {Farm(state).survey()}")
+        if state.v5:
+            from agent.production_runner import land_report
+            print(land_report(Farm(state)))
     elif goal.tile in state.crops:
         print(f"[目标] {goal.tile} {'已浇水' if state.watered(goal) else '尚未浇水'}")
 
@@ -72,7 +78,7 @@ def game_lock():
         try:
             fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            raise StopRun("已有浇水任务运行中。") from None
+            raise StopRun("已有农场任务运行中。") from None
         yield
 
 
@@ -82,7 +88,7 @@ def command_line():
     commands.add_parser("doctor", help="检查本机安装及游戏连接")
     commands.add_parser("observe", help="读取样例农场状态和截图")
     commands.add_parser("water-one", help="按原有规则给 (64, 18) 浇水")
-    for name, help_text in (("plan", "只预览整批目标与资源预算"), ("agent", "检查农场、采收或浇水")):
+    for name, help_text in (("plan", "只预览整批目标与资源预算"), ("agent", "检查、开垦、种植、采收或浇水")):
         sub = commands.add_parser(name, help=help_text)
         sub.add_argument("task", help="中文任务，例如“成熟的收获，缺水的浇水”")
     commands.add_parser("replay", help="离线回放本地轨迹").add_argument("run_id")
@@ -113,11 +119,15 @@ def main() -> int:
                     from agent.care import parse_care
                     from agent.care_runner import CareRunner
                     from agent.choices import offer
+                    from agent.production_plan import parse_production
+                    from agent.production_runner import ProductionRunner
                     from agent.session import SessionMemory
                     previous = None
                     if args.task.strip() == "继续":
                         previous = SessionMemory(RUNS).latest(adapter.observe())
-                    if parse_care(args.task) or (previous and previous.get("version") == 4):
+                    if parse_production(args.task):
+                        runner = ProductionRunner(adapter, None, log)
+                    elif parse_care(args.task) or (previous and previous.get("version") == 4):
                         runner = CareRunner(adapter, None, log)
                     else:
                         runner = BatchRunner(adapter, None, log, offer=offer)

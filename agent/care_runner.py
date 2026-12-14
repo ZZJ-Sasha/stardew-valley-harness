@@ -49,6 +49,11 @@ class CareRunner:
         water = "未携带水壶" if state.water_left == -1 else f"水 {state.water_left}"
         print(f"[资源] {water} · 体力 {state.stamina:g} · 背包空位 {slots}"
               f" · {'有' if state.scythe_slot() is not None else '无'}镰刀")
+        if state.v5:
+            from .production_runner import land_report
+            message = land_report(farm)
+            self.log.record("land_survey", message=message)
+            print(message)
 
     def skip(self, target: str, reason: str) -> None:
         item = dict(target=target, skill=self.pending.pop(target), reason=reason)

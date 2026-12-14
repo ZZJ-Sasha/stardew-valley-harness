@@ -12,5 +12,5 @@ if /usr/bin/pgrep -x 'Stardew Valley|StardewModdingAPI' >/dev/null || /usr/sbin/
     exit 1
 fi
 cd "$game"
-echo '综合管理请选择 Agent V4，原有浇水实验请选择 Agent Farming。进入农场后再运行命令。'
+echo '农业生产选 Agent V5，综合管理选 Agent V4，原有浇水实验选 Agent Farming。进入农场后再运行命令。'
 exec ./StardewModdingAPI --mods-path "$mods"
