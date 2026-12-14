@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f5e9">
+  <title>农场小助手</title>
+  <link rel="icon" href="/static/sprout.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/panel.css">
+  <script src="/static/panel.js" defer></script>
+</head>
+<body>
+<main>
+  <header>
+    <h1><svg class="pixel" aria-hidden="true"><use href="/static/icons.svg#leaf"/></svg>农场小助手</h1>
+    <div id="link" role="status">连接中</div>
+    <button id="refresh" class="plain" aria-label="重新检查游戏" title="重新检查游戏">
+      <svg class="line" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg>
+    </button>
+  </header>
+  <section id="scene" aria-label="游戏状态">
+    <div class="landscape">
+      <div id="date">正在查看农场</div>
+      <div id="where"></div>
+    </div>
+    <div id="resources"></div>
+  </section>
+  <p id="notice" role="alert" hidden></p>
+  <div id="view"></div>
+  <noscript>请开启浏览器的 JavaScript 后使用面板。</noscript>
+</main>
+</body>
+</html>
