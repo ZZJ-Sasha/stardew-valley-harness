@@ -108,7 +108,11 @@ def main() -> int:
                     from agent.care import parse_care
                     from agent.care_runner import CareRunner
                     from agent.choices import offer
-                    if parse_care(args.task):
+                    from agent.session import SessionMemory
+                    previous = None
+                    if args.task.strip() == "继续":
+                        previous = SessionMemory(RUNS).latest(adapter.observe())
+                    if parse_care(args.task) or (previous and previous.get("version") == 4):
                         runner = CareRunner(adapter, None, log)
                     else:
                         runner = BatchRunner(adapter, None, log, offer=offer)

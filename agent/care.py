@@ -39,7 +39,7 @@ class CareTask:
 def parse_care(text: str) -> CareTask | None:
     s = re.sub(r"\s+", "", text).upper()
     harvest = re.search("收获|采收|采摘|收割|收菜|摘取", s)
-    manage = re.search("打理|照料|管理农场|照顾农场|管理一下农场", s)
+    manage = re.search("打理|照料|管理|照顾", s)
     query = re.search(r"查看|盘点|检查|看看|有没有|哪些|是否|多少|了吗|了没|[?？]", s)
     if query and (harvest or manage or "成熟" in s or "漏掉" in s
                   or ("农场" in s and not re.search("浇|补水", s))):
@@ -72,12 +72,15 @@ def parse_care(text: str) -> CareTask | None:
     kinds = [k for k, name in (("472", "防风草"), ("477", "羽衣甘蓝")) if name in s]
     if len(kinds) > 1 or (kinds and mode == "care"):
         raise StopRun("按作物名筛选时请只指定一个采收品种。")
-    # 限定品种不明时不能默认为整片农场。
-    rest = re.sub(r"防风草|羽衣甘蓝|农作物|作物|成熟|全部|全都|所有|帮我|把|上排|下排|上面一排|下面一排|"
-                  r"收获|采收|采摘|收割|收菜|摘取|最近|距离|离我|只|仅|再|的|一下|一共|请|"
-                  r"[A-Z]\d+|[AB]排|第[一二12][排行]|[0-9零一二两三四五六七八九十百]+[株棵颗个格]|[和与、，,。！!]", "", s)
-    if mode == "harvest" and rest:
-        raise StopRun("未识别采收范围，请明确指定成熟作物、防风草或羽衣甘蓝。")
+    # 即便包含“浇水”，也不能把陌生品种或描述作物状态的短语扩大成全田管理。
+    rest = re.sub(r"防风草|羽衣甘蓝|农作物|作物|成熟|全部|全都|所有|帮我|把|[上下][面边方的]*[一1]?[排行]|"
+                  r"收获|采收|采摘|收割|收菜|摘取|最近|距离|离我|继续|只|仅|再|的|一下|一共|请|"
+                  r"[A-Z]\d+|[AB][排行]|第[一二12][排行]|[0-9零一二两三四五六七八九十百]+[株棵颗个格]|[和与、，,。！!]", "", s)
+    if mode == "care":
+        rest = re.sub(r"今天|农场|农田|整片|打理好?|管理|照顾|照料|缺水|需要水|浇水|补水|"
+                      r"先|然后|穿插|交替|就近|尽量|少走路|顺便|并且|并", "", rest)
+    if rest:
+        raise StopRun("未识别任务范围，请明确指定成熟作物、防风草或羽衣甘蓝。")
     order = "harvest_first" if mode == "harvest" else "auto"
     if mode == "care" and "先" in s:
         if re.search(r"先[^，,]*(?:浇|补水).*?再.*?(?:收|摘)", s):

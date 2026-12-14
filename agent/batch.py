@@ -101,6 +101,9 @@ class BatchRunner:
             return "success", "已完成检查，没有发送动作。"
         if task.mode == "next":
             last = self.session.latest(raw)
+            if last and last.get("version") == 4:
+                # 收获记录不是浇水批次，不能将其当成旧版的续浇范围。
+                last = None
             task = task.continuation(last["strategy"] if last else None)
             if last:
                 print(f"[延续] {last['run_id']} · {task.scope} · {task.strategy}")

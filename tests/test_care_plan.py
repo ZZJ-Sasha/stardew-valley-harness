@@ -31,7 +31,8 @@ class CarePlanTests(TestCase):
             self.assertEqual(parse_care(text).mode, "survey")
         for text in ("剩下缺水的全部浇一下", "继续", "浇上排最右三株", "检查农场，把漏浇的补上"):
             self.assertIsNone(parse_care(text))
-        for text in ("不要收获", "只收获西瓜", "收获B8", "收获未成熟作物", "收获后出售"):
+        for text in ("不要收获", "只收获西瓜", "收获B8", "收获未成熟作物", "收获后出售",
+                     "收获番茄，缺水的浇水", "收获还没浇水的作物", "打理农场里的白菜"):
             with self.assertRaises(StopRun):
                 parse_care(text)
 

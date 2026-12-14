@@ -1,7 +1,8 @@
 """V4 以作物和技能为单位执行整批计划，逐步对照真实农场和背包。"""
 
+import sys
 from contextlib import closing
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from time import monotonic
 
 from watering.adapter import AdapterError, StarDojoAdapter
@@ -13,7 +14,9 @@ from .batch import MAX_PLANS
 from .care import CareTask, parse_care
 from .care_plan import Plan, request, validate
 from .model import Bailian, Response
+from .replay import format_work
 from .runner import finish
+from .session import SessionMemory
 from .skills import GRAB, SCYTHE, WATER, SkillExecutor, Unavailable
 from .world import Farm
 
@@ -24,6 +27,7 @@ class CareRunner:
     def __init__(self, adapter: StarDojoAdapter, model: Bailian | None, log: Recorder):
         self.adapter, self.model, self.log = adapter, model, log
         self.executor = SkillExecutor(adapter, log)
+        self.session = SessionMemory(log.directory.parent)
 
     def observe(self, phase: str) -> tuple[dict, Farm]:
         raw = self.adapter.observe()
@@ -69,8 +73,8 @@ class CareRunner:
         print(f"[策略] {plan.order} · {plan.route} · {plan.reason}")
         print("[顺序] " + " → ".join(LABEL[s["skill"]] + s["target"] for s in plan.steps))
         water = sum(s["skill"] == WATER for s in plan.steps)
-        print(f"[预计] 水 {water} 份，浇水消耗 {2*water} 点体力。"
-              f"工具需求：{'、'.join(label for name, label in ((SCYTHE, '镰刀'), (WATER, '水壶')) if name in self.pending.values()) or '手摘'}")
+        tools = [label for key, label in ((SCYTHE, "镰刀"), (WATER, "水壶")) if key in self.pending.values()]
+        print(f"[预计] 水 {water} 份，浇水消耗 {2*water} 点体力。工具需求：{'、'.join(tools) or '手摘'}")
         return plan
 
     def run(self, text: str, *, preview: bool = False) -> list[dict]:
@@ -93,19 +97,45 @@ class CareRunner:
         finally:
             # 包括未确认的当前动作，便于断连后查明最后一个执行边界。
             pending = [dict(target=n, skill=k) for n, k in self.pending.items()]
+            if not preview and (self.completed or self.skipped or pending):
+                print(format_work(self.completed, self.skipped, pending))
             finish(self.log, status, reason, self.completed, self.calls, self.replies, start,
                    skipped=self.skipped, pending=pending)
         return self.completed
 
     def _run(self, text: str, preview: bool) -> tuple[str, str]:
         task = parse_care(text)
+        raw, initial = self.observe("planning")
+        self.survey(initial)
+        original = text
+        if text.strip() == "继续" or text.strip().startswith(("再收获", "继续收获", "再采收", "继续采收")):
+            last = self.session.latest(raw)
+            if task and task.scope == "all" and not task.ids:
+                if not last or last.get("version") != 4 or last["strategy"]["mode"] != "harvest":
+                    raise StopRun("找不到匹配的采收记录，请明确指定本次采收范围。")
+            if last and last.get("version") == 4:
+                self.log.record("resume", source=last["run_id"], strategy=last["strategy"])
+                print(f"[延续] {last['run_id']} · 上次完成 {len(last['completed'])} 格")
+                if text.strip() == "继续":
+                    new = self.choose_followup(initial, preview)
+                    if new is None:
+                        return "choice", "未选择新的任务，保留上次进度。"
+                    task, text = new
+                elif task and task.mode == "harvest" and last["strategy"]["mode"] == "harvest":
+                    # “再收获下排的”用新范围，“继续收获”则沿用上一批的行和数量。
+                    old = last["strategy"]
+                    if task.scope == "all" and not task.ids:
+                        if not old["quantity"] and old["scope"] == "all" and not old["seed"]:
+                            raise StopRun("上一批没有可延续的明确范围，请指定目标。")
+                        task = replace(task, scope=old["scope"], quantity=task.quantity or old["quantity"])
+                    task = replace(task, seed=task.seed or old["seed"])
         if task is None:
             raise StopRun("请明确指定收获或综合管理。")
-        _, initial = self.observe("planning")
-        self.survey(initial)
         if task.mode == "survey":
             return "success", "农场已检查，没有发送动作。"
         self.pending = task.jobs(initial)
+        if task.quantity and len(self.pending) < task.quantity:
+            raise StopRun(f"范围内只有 {len(self.pending)} 株可收，无法满足 {task.quantity} 株。")
         if not self.pending:
             return "success", "指定范围没有待办，无需操作。"
 
@@ -151,7 +181,38 @@ class CareRunner:
         self.survey(final)
         if self.skipped:
             return "partial", f"完成 {len(self.completed)} 项，跳过 {len(self.skipped)} 项。"
+        # 只有整批完成并核对过最后一帧，才允许下一条命令沿用本次策略。
+        strategy = dict(mode=task.mode, scope=task.scope, quantity=task.quantity,
+                        order=plan.order, route=plan.route, seed=task.seed)
+        self.session.remember_care(final_raw, original, strategy, self.completed, self.log.directory.name)
         return "success", f"已验证全部 {len(self.completed)} 项。"
+
+    def choose_followup(self, farm: Farm, preview: bool) -> tuple[CareTask, str] | None:
+        # “继续”不能隐式扩大采收范围。非交互终端只打印选项。
+        groups = farm.survey()
+        options = []
+        if groups[GRAB] or groups[SCYTHE]:
+            options.append((CareTask("harvest", order="harvest_first"), "收获剩余成熟作物"))
+        if groups[WATER]:
+            options.append((CareTask("care", ids=tuple(groups[WATER])), "只给缺水幼苗浇水"))
+        if len(options) > 1:
+            options.append((CareTask("care"), "打理全部剩余作物"))
+        labels = [label for _, label in options] + ["结束任务"]
+        for i, label in enumerate(labels, 1):
+            print(f"{i}. {label}")
+        pick = None
+        if options and not preview and sys.stdin is not None and sys.stdin.isatty():
+            try:
+                selection = input("请选择编号，回车退出 > ").strip()
+                pick = next((i for i in range(1, len(labels)+1) if str(i) == selection), None)
+            except EOFError:
+                pass
+        self.log.record("options", choices=labels, selected=pick)
+        if not pick or pick > len(options):
+            return None
+        if self.observe("after_choice")[1].state != farm.state:
+            raise StopRun("等待选择时游戏发生变化。")
+        return options[pick-1]
 
     def verify_batch(self, initial: Farm, final: Farm) -> None:
         expected = initial.state.crops.copy()

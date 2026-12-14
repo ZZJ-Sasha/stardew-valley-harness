@@ -5,7 +5,7 @@ from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
 
-from agent.replay import replay
+from agent.replay import format_work, replay
 from watering.evaluator import StopRun
 
 
@@ -89,6 +89,72 @@ class ReplayTests(unittest.TestCase):
         output = self.output()
         for item in ("move(64, 17)", "Watering Can", str(image.resolve()), "单株浇水成功"):
             self.assertIn(item, output)
+
+    def test_v4_mixed_plan_shows_verified_yield_separately_from_crop_count(self):
+        steps = [
+            dict(skill="harvest_crop", target="A2"), dict(skill="harvest_with_scythe", target="A1"),
+            dict(skill="water_crop", target="A4"), dict(skill="harvest_crop", target="A3"),
+            dict(skill="water_crop", target="B4"),
+        ]
+        completed = [dict(step, result="success", inventory_delta=delta)
+                     for step, delta in zip(steps[:3], ({"24": 2}, {"250": 1}, {}))]
+        skipped = [dict(steps[3], reason="背包已满")]
+        pending = [steps[4]]
+        self.write(
+            dict(event="task_start", version=4, mode="agent", task="先收获再浇水"),
+            dict(event="farm_survey", groups={"harvest_crop": ["A2", "A3"],
+                 "harvest_with_scythe": ["A1"], "water_crop": ["A4", "B4"], "healthy": ["A6"],
+                 "empty": ["A7"], "dead": ["B1"]}, free_slots=2, stamina=226, water_left=28,
+                 scythe=True, products={"24": 8, "250": 0}),
+            dict(event="care_plan", strategy="harvest_first", route="snake",
+                 reason="预计收获后仍可浇水", steps=steps),
+            dict(event="action", name="harvest_crop", args=[60, 18, "472"], step=1),
+            dict(event="skill_result", **completed[0], reason="已入袋"),
+            dict(event="action", name="harvest_with_scythe", args=[59, 18, "477"], step=2),
+            dict(event="skill_result", **completed[1], reason="已入袋"),
+            dict(event="skill_result", **completed[2], reason="土壤已湿"),
+            dict(event="skill_result", **skipped[0], result="skipped", inventory_delta={}),
+            dict(event="task_end", status="stopped", reason="用户中断", completed=completed,
+                 skipped=skipped, pending=pending, calls=1, **self.usage),
+        )
+        output = self.output()
+        for item in ("背包空位 2", "有镰刀", "防风草 8", "健康 1（A6）", "空地 1（A7）", "枯死 1（B1）",
+                     "先收获 · 蛇形", "预计收获后仍可浇水", "采摘 A2 → 镰刀收割 A1 → 浇水 A4",
+                     "采摘 harvest_crop(", "镰刀收割 harvest_with_scythe(", "土壤已湿",
+                     "收获 2 株（防风草 +2，羽衣甘蓝 +1） · 浇水 1 株",
+                     "跳过] 1 项 · 采摘 A3（背包已满）", "待处理] 1 项 · 浇水 B4", "403 ms"):
+            self.assertIn(item, output)
+        self.assertIn(format_work(completed, skipped, pending), output)
+
+    def test_v4_zero_or_legacy_work_and_unknown_event(self):
+        start = dict(event="task_start", mode="agent", version=4, task="检查农场")
+        end = dict(event="task_end", status="success", reason="已检查", calls=0,
+                   elapsed_ms=11, cost_yuan=0, input_tokens=0, output_tokens=0)
+        self.write(start, dict(event="future\x1b[31m", payload="DO_NOT_DUMP"),
+                   dict(end, completed=[]))
+        output = self.output()
+        self.assertIn("收获 0 株", output)
+        self.assertIn("浇水 0 株", output)
+        self.assertIn("future", output)
+        self.assertNotIn("DO_NOT_DUMP", output)
+        self.assertNotIn("\x1b", output)
+        self.write(start, dict(end, completed=["A4"]))
+        self.assertIn("[完成目标] A4", self.output())
+
+    def test_v4_skill_result_alone_is_not_a_final_outcome(self):
+        self.write(dict(event="skill_result", skill="harvest_crop", target="A2",
+                        result="success", inventory_delta={"24": 1}, reason="已验证"))
+        output = self.output()
+        self.assertIn("[单株验证] 采摘 A2 · 防风草 +1", output)
+        self.assertIn("未完成", output)
+        self.assertNotIn("[已完成]", output)
+
+    def test_v4_unverified_work_in_completed_list_is_rejected(self):
+        self.write(dict(event="task_end", status="success", reason="异常记录", calls=1,
+                        completed=[dict(skill="water_crop", target="A1", result="skipped")],
+                        **self.usage))
+        with self.assertRaises(StopRun):
+            self.output()
 
     def test_missing_corrupt_and_empty_log(self):
         with self.assertRaises(StopRun):
