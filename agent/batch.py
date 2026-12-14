@@ -6,8 +6,7 @@ from time import monotonic
 
 from watering.adapter import AdapterError, StarDojoAdapter
 from watering.evaluator import Observation, StopRun, inspect
-from watering.harness import Harness
-from watering.policy import Unreachable, decide_nearby
+from watering.policy import Unreachable
 from watering.recorder import Recorder
 
 from .memory import TaskMemory
@@ -15,6 +14,7 @@ from .model import Bailian, Response
 from .routes import route
 from .runner import finish
 from .session import SessionMemory
+from .skills import WATER, SkillExecutor
 from .strategy import batch_request, read_strategy
 from .tasks import Task, parse_task, targets
 from .world import Farm
@@ -37,7 +37,7 @@ class BatchRunner:
         self.log = recorder
         self.offer = offer
         self.session = SessionMemory(recorder.directory.parent)
-        self.skill = Harness(adapter, recorder, policy=decide_nearby, stop_on_timeout=True)
+        self.executor = SkillExecutor(adapter, recorder)
 
     def _observe(self, phase: str) -> tuple[dict, Farm]:
         raw = self.adapter.observe()
@@ -167,7 +167,7 @@ class BatchRunner:
             name = order.pop(0)
             goal = memory.initial.goal(name)
             try:
-                after = self.skill.run(goal, expected=state)
+                after = self.executor.perform(WATER, goal, state).after
             except Unreachable:
                 # 四个站位全部明确失败才允许再次规划，不能把超时当成不可达。
                 memory.unreachable.add(name)

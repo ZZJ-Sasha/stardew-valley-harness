@@ -4,7 +4,7 @@ import time
 from dataclasses import asdict
 
 from .adapter import AdapterError, RequestTimeout, StarDojoAdapter
-from .evaluator import Goal, Observation, StopRun, WATERING_CAN, evaluate, inspect
+from .evaluator import Goal, Observation, SAMPLE_PLAYERS, StopRun, WATERING_CAN, evaluate, inspect
 from .policy import Action, decide
 from .recorder import Recorder
 
@@ -35,7 +35,7 @@ class Harness:
         self.policy = policy
         self.stop_on_timeout = stop_on_timeout
 
-    def _observe(self, step: int, phase: str) -> Observation:
+    def observe(self, step: int, phase: str) -> Observation:
         raw = self.adapter.observe()
         state = inspect(raw)  # 先核对身份，个人存档不会写入日志或截图。
         self.recorder.snapshot(raw, step=step, phase=phase)
@@ -71,7 +71,7 @@ class Harness:
         # use 回执可能早于动画结束。进入这里后本轮绝不再发送动作。
         for attempt in range(12):
             time.sleep(0.2)
-            after = self._observe(step, "after_use")
+            after = self.observe(step, "after_use")
             if after.position != before.position:
                 raise StopRun("浇水期间角色位置发生变化。")
             if evaluate(goal, before, after):
@@ -91,14 +91,14 @@ class Harness:
 
     def _run(self, goal: Goal, expected: Observation | None) -> Observation:
         history: list[Action] = []
-        state = self._observe(0, "initial")
+        state = self.observe(0, "initial")
         if expected is not None:
             # 模型等待期间游戏可能继续推进。重新观察后只允许时钟自然变化。
             if state != expected:
                 raise StopRun("决策期间游戏状态发生变化，已丢弃旧决策。")
             if not state.v2 or not state.water_left or state.water_left < 0:
                 raise StopRun("需要 V2 插件和有水的水壶。")
-        print(f"[观察] Agent Farming · Farm {state.position}")
+        print(f"[观察] {SAMPLE_PLAYERS[state.save_id]} · Farm {state.position}")
         if state.watered(goal):
             raise StopRun("目标已经浇过水，无需重复操作。")
         print(f"[目标] 作物 {goal.tile}，尚未浇水")
@@ -110,7 +110,7 @@ class Harness:
                 raise StopRun("相同动作已经发送过，停止重复操作。")
             if action.name == "use":
                 # 重新核实目标身份、站位、工具和朝向，避免执行过期的决策。
-                fresh = self._observe(step, "before_use")
+                fresh = self.observe(step, "before_use")
                 if fresh != state:
                     raise StopRun("浇水前站位或作物状态发生变化。")
                 validate(action, goal, fresh)
@@ -123,7 +123,9 @@ class Harness:
                 if expected is None:
                     print("[完成] 成功浇水 1 株")
                 return after
-            next_state = self._observe(step, "after_action")
+            next_state = self.observe(step, "after_action")
+            if next_state.save_id != state.save_id or next_state.bag != state.bag or next_state.dead != state.dead:
+                raise StopRun("执行时存档、背包或枯死地块发生变化。")
             if next_state.crops != state.crops:
                 raise StopRun("浇水前作物状态发生变化。")
             if action.name == "move":

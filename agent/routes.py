@@ -14,10 +14,10 @@ def _distance(position: Point, goal: Goal) -> tuple[int, int, int, int]:
     return manhattan(position, stand), manhattan(position, goal.tile), y, x
 
 
-def route(farm: Farm, names: list[str], strategy: str) -> list[str]:
+def route(farm: Farm, names: list[str], strategy: str, *, require_dry: bool = True) -> list[str]:
     if strategy not in STRATEGIES:
         raise StopRun("不支持的浇水路线。")
-    goals = {name: farm.goal(name) for name in names}
+    goals = {name: farm.goal(name, require_dry=require_dry) for name in names}
     if len(goals) != len(names):
         raise StopRun("浇水目标编号重复。")
     if not goals:
