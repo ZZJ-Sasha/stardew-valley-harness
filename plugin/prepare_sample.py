@@ -1,4 +1,4 @@
-"""从固定版本的官方农场离线生成独立 V4 或 V5 样例，默认只写入临时目录。"""
+"""从固定版本的官方农场离线生成 V4 到 V6 独立样例，默认只写入临时目录。"""
 
 import argparse
 import hashlib
@@ -15,6 +15,9 @@ PLAYER = "Agent V4"
 PRODUCTION_ID = "596780005"
 PRODUCTION_NAME = f"AgentV5_{PRODUCTION_ID}"
 PRODUCTION_PLAYER = "Agent V5"
+JOURNEY_ID = "696780006"
+JOURNEY_NAME = f"AgentV6_{JOURNEY_ID}"
+JOURNEY_PLAYER = "Agent V6"
 SOURCE_BLOBS = {
     "SaveGameInfo": "0a6394167e89be156ac396e1f24e7ff93fbf1e8e",
     SOURCE_NAME: "1667d4030584a8ba87c4d50a86f4898ba9e84e94",
@@ -89,15 +92,17 @@ def _fragment(node: ET.Element) -> bytes:
     return ET.tostring(node, encoding="utf-8").replace(f' xmlns:xsi="{XSI}"'.encode(), b"", 1)
 
 
-def _add_seeds(data: bytes, bag: ET.Element, template: ET.Element) -> bytes:
+def _add_seeds(data: bytes, bag: ET.Element, template: ET.Element, journey: bool) -> bytes:
     old = _fragment(bag)
     for slot, (item_id, name, price) in enumerate(
             (("472", "Parsnip Seeds", "10"), ("477", "Kale Seeds", "35")), start=5):
         if slot >= len(bag) or bag[slot].get(f"{{{XSI}}}nil") != "true":
             raise ValueError("样例背包的预留种子槽位非空。")
+        if journey and item_id == "477":
+            continue
         seed = deepcopy(template)
         for key, value in (("itemId", item_id), ("parentSheetIndex", item_id), ("name", name),
-                           ("price", price), ("stack", "15")):
+                           ("price", price), ("stack", "2" if journey else "15")):
             seed.find(key).text = value
         bag[slot] = seed
     return _replace_once(data, old, _fragment(bag))
@@ -107,10 +112,15 @@ def _point(item: ET.Element) -> tuple[int, int]:
     return int(item.findtext("key/Vector2/X")), int(item.findtext("key/Vector2/Y"))
 
 
-def _production_save(info: bytes, save: bytes) -> tuple[bytes, bytes]:
-    info = _rename(info, PRODUCTION_PLAYER)
-    save = _replace_once(_rename(save, PRODUCTION_PLAYER), b"<uniqueIDForThisGame>396780002</uniqueIDForThisGame>",
-                         f"<uniqueIDForThisGame>{PRODUCTION_ID}</uniqueIDForThisGame>".encode())
+def _production_save(info: bytes, save: bytes, *, journey: bool = False) -> tuple[bytes, bytes]:
+    player, sample_id = (JOURNEY_PLAYER, JOURNEY_ID) if journey else (PRODUCTION_PLAYER, PRODUCTION_ID)
+    info = _rename(info, player)
+    save = _replace_once(_rename(save, player), b"<uniqueIDForThisGame>396780002</uniqueIDForThisGame>",
+                         f"<uniqueIDForThisGame>{sample_id}</uniqueIDForThisGame>".encode())
+    if journey:
+        # 只在生成 V6 副本时设置起始本金，标题页与主存档保持一致。
+        info = _replace_once(info, b"<money>50000</money>", b"<money>500</money>")
+        save = _replace_once(save, b"<money>50000</money>", b"<money>500</money>")
     root = ET.fromstring(save)
     farm = root.find(FARM)
     if farm is None:
@@ -121,8 +131,8 @@ def _production_save(info: bytes, save: bytes) -> tuple[bytes, bytes]:
     bag, metadata_bag = root.find("player/items"), ET.fromstring(info).find("items")
     if seed is None or bag is None or metadata_bag is None:
         raise ValueError("原样例缺少种子或背包。")
-    info = _add_seeds(info, metadata_bag, seed)
-    save = _add_seeds(save, bag, seed)
+    info = _add_seeds(info, metadata_bag, seed, journey)
+    save = _add_seeds(save, bag, seed, journey)
 
     terrain, objects = farm.find("terrainFeatures"), farm.find("objects")
     if terrain is None or objects is None or any(_point(item) in TILES for item in objects):
@@ -172,8 +182,11 @@ def prepare(source: Path, output_root: Path, *, version: int = 4) -> Path:
     elif version == 5:
         sample_id, sample_name, player = PRODUCTION_ID, PRODUCTION_NAME, PRODUCTION_PLAYER
         info, save = _production_save(info, save)
+    elif version == 6:
+        sample_id, sample_name, player = JOURNEY_ID, JOURNEY_NAME, JOURNEY_PLAYER
+        info, save = _production_save(info, save, journey=True)
     else:
-        raise ValueError("仅支持生成 V4 或 V5 样例。")
+        raise ValueError("仅支持生成 V4、V5 或 V6 样例。")
     if output_root.is_symlink() or output_root.resolve().is_relative_to(source.resolve()):
         raise ValueError("拒绝写入原始样例或符号链接目录。")
     if (output_root / "SaveGameInfo").exists():
@@ -198,7 +211,7 @@ def prepare(source: Path, output_root: Path, *, version: int = 4) -> Path:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--version", type=int, choices=(4, 5), default=4, help="样例版本，默认 4")
+    parser.add_argument("--version", type=int, choices=(4, 5, 6), default=4, help="样例版本，默认 4")
     parser.add_argument("--source", type=Path, default=SOURCE, help="未改动的官方样例目录")
     parser.add_argument("--output-root", type=Path, help="新存档的父目录，默认新建临时目录")
     args = parser.parse_args()

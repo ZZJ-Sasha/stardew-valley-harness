@@ -31,7 +31,7 @@ def fake_save():
         objects.append(f'<item><key><Vector2>{pos}</Vector2></key><value><Object>'
                        f'<itemId>{item_id}</itemId><tileLocation>{pos}</tileLocation>'
                        f'<boundingBox>{pos}<Location>{pos}</Location></boundingBox></Object></value></item>')
-    return (DECLARATION + b'<player><name>Agent Farming</name><stamina>270</stamina>'
+    return (DECLARATION + b'<player><name>Agent Farming</name><money>50000</money><stamina>270</stamina>'
             b'<WaterLeft>40</WaterLeft>' + BAG + b'</player><dayOfMonth>2</dayOfMonth>'
             b'<uniqueIDForThisGame>396780002</uniqueIDForThisGame><chest>'
             b'<Item xsi:type="Object"><itemId>472</itemId><parentSheetIndex>472</parentSheetIndex>'
@@ -49,7 +49,7 @@ class SampleTests(TestCase):
         self.source = self.root / sample.SOURCE_NAME
         self.source.mkdir()
         self.data = {"SaveGameInfo": (DECLARATION.replace(b"SaveGame ", b"Farmer ") +
-                                      b"<name>Agent Farming</name>" + BAG + b"</Farmer>"),
+                                      b"<name>Agent Farming</name><money>50000</money>" + BAG + b"</Farmer>"),
                      sample.SOURCE_NAME: fake_save()}
         hashes = {}
         for name, data in self.data.items():
@@ -92,7 +92,7 @@ class SampleTests(TestCase):
         for name, data in self.data.items():
             path = self.source / name
             path.write_bytes(data + b" ")
-            for version in (4, 5):
+            for version in (4, 5, 6):
                 with self.assertRaisesRegex(ValueError, "校验"):
                     sample.prepare(self.source, self.root, version=version)
             self.assertEqual(list(self.root.iterdir()), [self.source])
@@ -169,6 +169,30 @@ class SampleTests(TestCase):
             sample._production_save(info, save.replace(b'<Item xsi:nil="true" />', b'<Item />', 1))
         with self.assertRaisesRegex(ValueError, "杂物"):
             sample._production_save(info, save.replace(b'<itemId>343</itemId>', b'<itemId>999</itemId>'))
+
+    def test_journey_preserves_layout_and_starts_with_limited_funds_and_seeds(self):
+        original = sample.prepare(self.source, self.root, version=5)
+        body = (original / original.name).read_bytes()
+        dest = sample.prepare(self.source, self.root, version=6)
+        self.assertEqual(dest.name, "AgentV6_696780006")
+        root, info = ET.parse(dest / dest.name), ET.parse(dest / "SaveGameInfo")
+        self.assertEqual(root.findtext("uniqueIDForThisGame"), "696780006")
+        for player in (root.find("player"), info.getroot()):
+            self.assertEqual(player.findtext("name"), "Agent V6")
+            self.assertEqual(player.findtext("money"), "500")
+            bag = player.findall("items/Item")
+            self.assertEqual(len(bag), 36)
+            self.assertEqual([(i.findtext("itemId"), i.findtext("stack")) for i in bag[5:]
+                              if i.find("itemId") is not None], [("472", "2")])
+        self.assertEqual(ET.tostring(root.find(sample.FARM)), ET.tostring(ET.fromstring(body).find(sample.FARM)))
+        self.assertEqual((original / original.name).read_bytes(), body)
+        for name, data in self.data.items():
+            self.assertEqual((self.source / name).read_bytes(), data)
+        with self.assertRaises(FileExistsError):
+            sample.prepare(self.source, self.root, version=6)
+        dest.rename(self.root / "AgentV6_123")
+        with self.assertRaisesRegex(FileExistsError, "同名"):
+            sample.prepare(self.source, self.root, version=6)
 
     def test_production_rejects_id_or_name_collision_and_preserves_progress(self):
         existing = self.root / "Another_596780005"
