@@ -127,6 +127,43 @@ class RunnerTests(TestCase):
         self.assert_read_only()
         self.assert_end("preview", [])
 
+    def test_five_crops_and_four_crops(self):
+        for qty in (4, 5):
+            with self.subTest(qty=qty):
+                self.farm = SimFarm()
+                self.game = Mock(spec_set=StarDojoAdapter, wraps=self.farm)
+                self.model.reset_mock()
+                targets = [f"B{i}" for i in range(1, qty + 1)]
+                self.model.complete.side_effect = [
+                    answer(observation_id=i, target=target, row="B", priority="left", quantity=qty)
+                    for i, target in enumerate(targets, 1)
+                ]
+                runner = AgentRunner(self.game, self.model, self.log)
+                self.assertEqual(runner.run(f"浇下排最左{qty}株"), targets)
+                self.assertEqual(self.farm.raw["WaterLeft"], 40 - qty)
+                self.assert_end("success", targets)
+
+    def test_budget_stops_unreachable_targets(self):
+        # 故意封住全部站位，每轮模型都选择新的目标，最多收费十次。
+        self.farm.blocked = {(x, y) for x in range(58, 69) for y in range(17, 21)}
+        self.model.complete.side_effect = [
+            answer(observation_id=i, target=target, row="any", priority="any", quantity=1)
+            for i, target in enumerate(sample().dry, 1)
+        ]
+        with self.assertRaisesRegex(StopRun, "10 次"):
+            self.runner.run("浇一株")
+        self.assertEqual(self.model.complete.call_count, 10)
+        self.game.water_crop.assert_not_called()
+        self.assert_end("stopped", [])
+
+    def test_preview_checks_supplies(self):
+        self.farm.raw["WaterLeft"] = 1
+        self.model.complete.return_value = answer()
+        with self.assertRaises(StopRun):
+            self.runner.run(TASK, preview=True)
+        self.assert_read_only()
+        self.assert_end("stopped", [])
+
     def test_personal_save_rejected_before_snapshot_or_request(self):
         self.farm.raw["SaveId"] = "1234"
         with self.assertRaises(StopRun):

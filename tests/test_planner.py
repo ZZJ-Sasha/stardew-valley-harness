@@ -47,6 +47,28 @@ class PlannerTests(TestCase):
             check_instruction(task, intent)
             self.assertEqual(target_pool(sample(), intent), targets)
 
+    def test_total_is_constant_even_when_one_target_remains(self):
+        cases = [(1, None, [], ["A9", "A8", "A7"]),
+                 (3, Intent(3, "A", "right"), ["A9", "A8"], ["A7"])]
+        for number, locked, done, candidates in cases:
+            req = request_for("浇上排最右三株", sample(), number, done, locked, candidates)
+            fields = req["response_format"]["json_schema"]["schema"]["properties"]
+            self.assertEqual(fields["quantity"], {"type": "integer", "const": 3})
+            data = json.loads(req["messages"][1]["content"])
+            self.assertEqual((data["total"], data["remaining"]), (3, 3 - len(done)))
+        with self.assertRaises(StopRun):
+            check_instruction("浇最近的一株", Intent(0, "any", "nearest"))
+
+    def test_long_explanation_is_independent_of_action_validity(self):
+        # 联机曾遇到正确选中 A7，但中文理由超过 100 字的返回。
+        reason = "当前选择的作物位于目标区内。" * 9
+        self.assertGreater(len(reason), 100)
+        self.assertEqual(parse(answer(reason=reason), 1, ["A9"]).reason, reason)
+        with self.assertRaises(StopRun):
+            parse(answer(reason=reason, target="B1"), 1, ["A9"])
+        with self.assertRaises(StopRun):
+            parse(answer(reason=reason + "\x1b"), 1, ["A9"])
+
     def test_invalid_task_or_misinterpretation(self):
         for task in ("浇下排最右三株", "浇上排最左三株", "浇上排最右五株", "不要浇三株", "去镇上买东西",
                      "浇上排最右13株", "浇上排最右十三株", "先浇两株再浇三株"):

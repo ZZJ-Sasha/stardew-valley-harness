@@ -51,10 +51,12 @@ class Decision:
 
 def request_for(task: str, farm: Farm, number: int, completed: list[str],
                 locked: Intent | None, candidates: list[str]) -> dict:
+    # 用户规定的是整轮数量。每次只选一株，避免模型把剩余数量写回总数。
+    quantity = locked.quantity if locked else _quantity(task)
     # 首轮提供农场全貌，不把本地验收答案预先塞给模型。
     data = {"task": task, "observation_id": number, "world": farm.describe(),
             "completed": completed.copy(), "locked": asdict(locked) if locked else None,
-            "candidates": candidates}
+            "total": quantity, "remaining": quantity - len(completed), "candidates": candidates}
     rows, priorities = _bounds(task)
     if locked:
         rows, priorities = [locked.row], [locked.priority]
@@ -62,10 +64,10 @@ def request_for(task: str, farm: Farm, number: int, completed: list[str],
         "observation_id": {"type": "integer", "const": number},
         "action": {"type": "string", "enum": ["water_crop", "stop"]},
         "target": {"type": "string", "enum": [*candidates, "NONE"]},
-        "quantity": {"type": "integer", "minimum": 0, "maximum": 5},
+        "quantity": {"type": "integer", "const": quantity},
         "row": {"type": "string", "enum": rows or list(ROWS)},
         "priority": {"type": "string", "enum": priorities or list(PRIORITIES)},
-        "reason": {"type": "string", "minLength": 1, "maxLength": 100},
+        "reason": {"type": "string", "minLength": 1, "maxLength": 512},
     }
     return {
         "model": MODEL, "extra_body": {"enable_thinking": False},
@@ -88,10 +90,13 @@ def parse(response: Response, number: int, candidates: list[str]) -> Decision:
     # 严格输出能约束格式，仍需本地核对轮次和实时可选的作物。
     if (type(choice.observation_id) is not int or choice.observation_id != number
             or type(choice.quantity) is not int or choice.row not in ROWS
-            or choice.priority not in PRIORITIES or not isinstance(choice.reason, str)
-            or not choice.reason.isprintable() or not 1 <= len(choice.reason.strip()) <= 100):
+            or choice.priority not in PRIORITIES):
         raise StopRun("模型返回的任务参数或观察编号无效。")
-    if choice.action == "stop" and choice.target == "NONE" and choice.quantity == 0:
+    # 理由只供用户回看，独立检查文本，不能用它替代动作和范围校验。
+    if (not isinstance(choice.reason, str) or not choice.reason.isprintable()
+            or not choice.reason.strip() or len(choice.reason) > 512):
+        raise StopRun("模型的选择理由不是有效的单行文本。")
+    if choice.action == "stop" and choice.target == "NONE":
         raise StopRun(f"模型建议停止。{choice.reason}")
     if (choice.action != "water_crop" or choice.target not in candidates
             or not 1 <= choice.quantity <= 5):
@@ -99,20 +104,26 @@ def parse(response: Response, number: int, candidates: list[str]) -> Decision:
     return choice
 
 
-def check_instruction(task: str, intent: Intent) -> None:
-    """用用户指令中的明确边界约束模型，不让模型自行增量或颠倒方向。"""
+def _quantity(task: str) -> int:
+    """数量是操作预算。先识别用户指定的上限，避免无效指令产生模型费用。"""
     text = re.sub(r"\s+", "", task)
     if "浇" not in text or re.search(r"禁止|取消|别浇|不|勿|除外|跳过|采收|收获|买|卖|播种|砍|镇上|最远", text):
         raise StopRun("暂时只支持单一的正向浇水任务，请明确数量和范围。")
     if re.search(r"[0-9一二两三四五六七八九十][.．点到至~～－—/-]|半|第(?![一二12][排行])", text):
         raise StopRun("只支持上、下两排和明确的整数数量。")
     counts = re.findall(r"([0-9零一二两三四五六七八九十百]+)(?:株|棵|颗|个|格)", text)
-    chinese = dict(zip("一二三四五两", (1, 2, 3, 4, 5, 2)))
-    if len(counts) != 1 or counts[0] not in (*chinese, "1", "2", "3", "4", "5"):
+    numbers = {"一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5}
+    numbers.update({str(i): i for i in range(1, 6)})
+    if len(counts) != 1 or counts[0] not in numbers:
         raise StopRun("请明确指定 1～5 株作物，例如“浇上排最右三株”。")
-    if str(chinese.get(counts[0], counts[0])) != str(intent.quantity):
+    return numbers[counts[0]]
+
+
+def check_instruction(task: str, intent: Intent) -> None:
+    """模型即使输出合法 JSON，也不能改变用户给定的边界。"""
+    if _quantity(task) != intent.quantity:
         raise StopRun("模型理解的数量与指令不符。")
-    rows, priorities = _bounds(text)
+    rows, priorities = _bounds(task)
     if (rows and rows != [intent.row]) or (priorities and priorities != [intent.priority]):
         raise StopRun("模型理解的排或方向与指令不符。")
 
