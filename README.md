@@ -119,6 +119,7 @@ Python 代码按技术职责分包。网页由 FastAPI 和 Uvicorn 提供，前�
 | [SMAPI 4.5.2 安装器](https://github.com/Pathoschild/SMAPI/releases/tag/4.5.2) | 按 [macOS 安装说明](https://stardewvalleywiki.com/Modding:Installing_SMAPI_on_Mac) 装到游戏目录，构建插件前完成 |
 | [Git](https://git-scm.com/downloads/mac) 和 [uv](https://docs.astral.sh/uv/getting-started/installation/) | 获取代码和安装依赖，uv 可自动准备 Python **3.10.x** |
 | [.NET SDK 8](https://dotnet.microsoft.com/download/dotnet/8.0) | 新克隆需要编译插件。安装完整 SDK，插件部署后日常启动无需 SDK |
+| Pixel 面板（可选） | 只在使用模拟器时需要 Android Emulator、ADB 和装有 Chrome 的 `Pixel_9_Pro_XL_API_35`。Mac 浏览器可直接使用 |
 | 网络与本机端口 | 首次安装需访问 GitHub、PyPI 和 NuGet。游戏插件使用 `127.0.0.1:10783`，网页使用 `127.0.0.1:10784` |
 | [阿里云百炼](https://help.aliyun.com/zh/model-studio/get-api-key) | 执行模型规划任务时需北京地域密钥和 `qwen3.7-flash` 权限。可以先不配置，完成下面的连接与试算检查 |
 
@@ -182,6 +183,7 @@ uv run --frozen python main.py agent "检查一下农场"
 ```
 
 - `doctor` 应显示 `[连接] 127.0.0.1:10783 已返回观察` 和 `[就绪] Agent V6 · Farm`。初始余额 **500 G**，防风草种子 **2 颗**。只看到连接提示时，先确认已经读档。
+- 想在 Pixel 上操作，可以把最后一行换成 `./start-pixel.command`。它会启动或复用本机模拟器，并在 Chrome 打开同一面板。游戏仍在 Mac 上运行。详见 [Pixel 设置与排错](Docs/Pixel控制面板.md)。
 - 浏览器会打开[农场小助手](http://127.0.0.1:10784/)。在初始农场输入「帮我种五格防风草」，应看到补买 **3 颗 × 20 金**，预计花费 **60 金**，购买后余额 **440 金**。
 - 点「取消」即可完成首次检查。到这里无需模型密钥，角色没有移动，也没有消费游戏金币。
 
@@ -201,7 +203,7 @@ ALIYUN_API_KEY=替换成你的百炼密钥
 
 ## 使用示例
 
-日常使用可以双击 [start-game.command](start-game.command)，读档后再双击 [start-panel.command](start-panel.command)。点击「帮我打理农场」会收获成熟作物、给缺水幼苗浇水。种植新作物需要另外下达指令。
+日常使用可以双击 [start-game.command](start-game.command)，读档后双击 [Mac 网页启动器](start-panel.command) 或 [Pixel 启动器](start-pixel.command)。点击「帮我打理农场」会收获成熟作物、给缺水幼苗浇水。种植新作物需要另外下达指令。
 
 也可以在游戏读档后使用命令行。先预览计划，这一步可能调用模型，不会操作角色。
 
