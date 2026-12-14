@@ -83,7 +83,7 @@ def observe(adapter: StarDojoAdapter) -> None:
         from game.farm import Farm
         print(f"[分类] {Farm(state).survey()}")
         if state.v5:
-            from agent.production_runner import land_report
+            from agent.preflight.production import land_report
             print(land_report(Farm(state)))
     elif goal.tile in state.crops:
         print(f"[目标] {goal.tile} {'已浇水' if state.watered(goal) else '尚未浇水'}")

@@ -1,13 +1,11 @@
-"""解析 V6 中文任务，按可完成地块计算采购上限。"""
+"""解析行程、采购数量、支出约束与种植目标。"""
 
 import re
 from dataclasses import dataclass
 
 from agent.tasks.parsing import parse_number
-from agent.tasks.production import ProductionTask, max_batch, parse_production
+from agent.tasks.production import ProductionTask, parse_production
 from game.constants import SEEDS
-from game.farm import Farm
-from game.world import CLOSE, World
 from runtime.errors import StopRun
 
 _SHOP = r"(?:皮埃尔(?:的)?(?:杂货店|商店)?|杂货店|商店)"
@@ -99,61 +97,3 @@ def parse_journey(text: str) -> JourneyTask:
     # “只播种”、整地和清理均不触发采购。
     return JourneyTask("produce", production.seed, cap=cap if production.mode == "grow" else 0,
                        production=production, extra=production.extra)
-
-
-@dataclass(frozen=True)
-class Budget:
-    expected: int
-    feasible: int
-    purchase: int
-    price: int
-    limit: int
-    reason: str
-
-
-def budget(task: JourneyTask, world: World, farm: Farm | None) -> Budget:
-    """先核算最大全批可完成数量，再给模型选地；不会虚增真实背包。"""
-    seed = task.seed
-    price = world.prices.get(seed, 0)
-    limit = min(world.money, task.cap) if task.cap is not None else world.money
-    capacity = world.capacity(seed) if seed else 0
-    buyable = min(capacity, limit // price) if price > 0 and world.time < CLOSE else 0
-    if task.buy is not None:
-        buyable = min(buyable, task.buy)
-    constraints = []
-    need_more = False
-    if task.production:
-        if farm is None:
-            raise StopRun("需要农场现场才能计算种植预算。")
-        jobs = task.production.jobs(farm)
-        expected = task.production.quantity or len(jobs)
-        count = max_batch(farm.state, jobs, seed, expected, incoming=buyable)
-        if len(jobs) < expected:
-            constraints.append(f"可用土地仅 {len(jobs)} 格")
-        if count < min(len(jobs), expected):
-            with_seeds = max_batch(farm.state, jobs, seed, expected, incoming=expected)
-            if count < with_seeds:
-                need_more = True
-                constraints.append("种子不足")
-            if with_seeds < min(len(jobs), expected):
-                constraints.append("工具、水量或体力不足")
-        # “买五颗”要求新增五颗，“种五格”只补库存缺口。两者都遵守预算。
-        shortage = max(0, count - world.seeds[seed]) if seed else 0
-        purchase = buyable if task.buy is not None else shortage
-        if not count:
-            purchase = 0
-    else:
-        expected = task.buy or 0
-        count = purchase = buyable
-    if seed and (need_more or task.buy and purchase < task.buy):
-        if task.cap == 0:
-            constraints.append("禁止购买")
-        elif world.time >= CLOSE:
-            constraints.append("已过营业时间")
-        elif not price:
-            constraints.append("无可核实报价")
-        elif purchase >= capacity:
-            constraints.append("背包容量不足")
-        elif purchase >= limit // price:
-            constraints.append("金币或预算不足")
-    return Budget(expected, count, purchase, price, limit, "，".join(constraints))

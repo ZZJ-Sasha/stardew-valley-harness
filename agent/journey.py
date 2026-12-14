@@ -1,81 +1,19 @@
 """V6 任务调度：锁定地块、按缺口购物、原路返回，再复用逐格生产。"""
 
-import re
-from dataclasses import dataclass, replace
-from pathlib import Path
+from dataclasses import replace
 from typing import Callable
 
 from agent.memory.journey import Journey, JourneyMemory, field_signature, resources
 from agent.memory.production import Checkpoint
 from agent.navigation import Travel, route
-from agent.production_runner import ITEMS, ProductionRunner, describe, land_report, remaining
-from agent.tasks.journey import Budget, JourneyTask, budget, parse_journey
-from agent.tasks.production import unavailable
+from agent.preflight.journey import Budget, JourneyAnalysis, analyze_journey, budget
+from agent.preflight.production import land_report, remaining, unavailable
+from agent.production_runner import ITEMS, ProductionRunner, describe
+from agent.tasks.journey import JourneyTask
 from game.farm import Farm
 from game.observation import inspect
-from game.world import CLOSE, OPEN, World, inspect_world
+from game.world import CLOSE, OPEN, inspect_world
 from runtime.errors import StopRun
-
-
-@dataclass(frozen=True)
-class JourneyAnalysis:
-    request: JourneyTask
-    task: JourneyTask
-    previous: Journey | None
-    resume: bool
-    budget: Budget | None
-    world: World
-    farm: Farm | None
-
-    @property
-    def payable(self) -> int:
-        if self.resume:
-            trip = self.previous
-            return (trip.purchase - trip.bought) * trip.price
-        return self.budget.purchase * self.budget.price if self.budget else 0
-
-
-def analyze_journey(text: str, raw: dict, root: Path) -> JourneyAnalysis:
-    """预核算与执行共用。先核对同局记录和原始意图，再核算新一批的支出。"""
-    request = parse_journey(text)
-    world = inspect_world(raw)
-    farm = Farm(inspect(raw)) if world.location == "Farm" else None
-    if farm and farm.state.drops_pending:
-        raise StopRun("请等待农场掉落物稳定。")
-    if request.mode == "survey":
-        return JourneyAnalysis(request, request, None, False, None, world, farm)
-
-    previous = JourneyMemory(root).latest(raw)
-    same = previous and parse_journey(previous.text) == request
-    if request.mode == "resume" or same and (not request.extra or previous.phase != "done"):
-        if not previous:
-            raise StopRun("本次读档没有可核实的行程，请重新指定任务。")
-        previous.check(raw)
-        if request.mode == "resume":
-            _check_resume(text, previous)
-        task = parse_journey(previous.text)
-        if task.extra and not task.seed:
-            task = _with_previous_seed(task, previous)
-        return JourneyAnalysis(request, task, previous, True, None, world, farm)
-
-    if previous and previous.phase != "done" and request.mode != "returning":
-        raise StopRun("本局还有未完成的行程，请先输入“继续”或“回农场”结束外出。")
-    if previous and previous.destination:
-        previous.check(raw)
-    if request.production and not farm:
-        raise StopRun("新种植任务需要先观察土地，请先回农场。")
-    task = request
-    if task.extra and not task.seed:
-        task = _with_previous_seed(task, previous)
-        previous.check(raw)
-    return JourneyAnalysis(request, task, previous, False, budget(task, world, farm), world, farm)
-
-
-def _with_previous_seed(task: JourneyTask, previous: Journey | None) -> JourneyTask:
-    if not previous or not previous.seed:
-        raise StopRun("没有可沿用的品种，请指定防风草或羽衣甘蓝。")
-    production = replace(task.production, seed=previous.seed) if task.production else None
-    return replace(task, seed=previous.seed, production=production)
 
 
 class JourneyRunner(ProductionRunner):
@@ -289,18 +227,3 @@ class JourneyRunner(ProductionRunner):
         if task.buy and trip.bought != task.buy:
             return "partial", f"采购完成 {trip.bought}/{task.buy} 颗，仍差 {task.buy-trip.bought} 颗。"
         return "success", "行程和资源已核实，任务完成。"
-
-
-def _check_resume(text: str, trip: Journey):
-    requested = re.sub(r"\s+", "", text).rstrip("。！!")
-    if requested == "继续":
-        return
-    if requested in ("继续采购", "继续购买") and trip.phase == "shopping":
-        return
-    if requested in ("继续行程", "继续导航") and trip.phase in ("outbound", "returning"):
-        return
-    if trip.production and trip.phase == "production" and (requested == "继续生产" or requested in {
-            "grow": ("继续种植", "继续未完成的种植"), "plant": ("继续播种",),
-            "clear": ("继续清理",), "till": ("继续整地", "继续锄地")}[trip.production.task.mode]):
-        return
-    raise StopRun("续作指令与上批任务当前阶段不一致，请使用“继续”恢复完整行程。")

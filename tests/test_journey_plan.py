@@ -1,8 +1,9 @@
 from dataclasses import replace
 from unittest import TestCase
 
-from agent.tasks.journey import budget, handles, parse_journey
-from agent.tasks.production import max_batch
+from agent.preflight.journey import budget
+from agent.preflight.production import max_batch
+from agent.tasks.journey import handles, parse_journey
 from game.farm import Farm
 from game.observation import inspect
 from game.world import inspect_world

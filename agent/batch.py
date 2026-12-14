@@ -7,6 +7,7 @@ from time import monotonic
 from agent.llm.bailian import Bailian, Response
 from agent.memory.session import SessionMemory
 from agent.memory.task import TaskMemory
+from agent.preflight.watering import analyze_watering, capacity
 from agent.routes import route
 from agent.runner import finish
 from agent.skills import SkillExecutor
@@ -21,14 +22,6 @@ from runtime.errors import StopRun, Unreachable
 from runtime.recorder import Recorder
 
 MAX_PLANS = 3
-
-
-def capacity(task: Task, state: Observation, used: int = 0) -> int:
-    """当前样例的普通水壶每株消耗 2 体力、1 份水。保留量与总用量分别约束。"""
-    by_energy = int((state.stamina - task.minimum_stamina) // 2)
-    by_water = (state.water_left or 0) - task.minimum_water
-    by_quota = 16 if task.maximum_water is None else task.maximum_water - used
-    return max(0, min(by_energy, by_water, by_quota))
 
 
 class BatchRunner:
@@ -101,17 +94,13 @@ class BatchRunner:
         if task.mode == "report":
             self._survey(farm)
             return "success", "已完成检查，没有发送动作。"
-        if task.mode == "next":
-            last = self.session.latest(raw)
-            if last and last.get("version") == 4:
-                # 收获记录不是浇水批次，不能将其当成旧版的续浇范围。
-                last = None
-            task = task.continuation(last["strategy"] if last else None)
-            if last:
-                print(f"[延续] {last['run_id']} · {task.scope} · {task.strategy}")
-                self.log.record("resume", source=last["run_id"], strategy=last["strategy"])
+        analysis = analyze_watering(task, raw, farm, self.session)
+        task, selected, limit = analysis.task, analysis.selected, analysis.limit
+        if analysis.previous:
+            last = analysis.previous
+            print(f"[延续] {last['run_id']} · {task.scope} · {task.strategy}")
+            self.log.record("resume", source=last["run_id"], strategy=last["strategy"])
 
-        selected = targets(task, farm)
         if selected.satisfied:
             print(f"[已浇] {' '.join(selected.satisfied)}，不会重复浇水。")
         if not selected.dry:
@@ -129,10 +118,10 @@ class BatchRunner:
             task = new
             text = f"用户已选择后续任务，按本次范围 {task.scope} 和数量 {task.quantity or '全部'} 浇水"
             selected = targets(task, farm)
+            limit = capacity(task, farm.state)
 
         state = farm.state
         state.can_slot()
-        limit = capacity(task, state)
         if not limit:
             raise StopRun("水量或体力已达到保留值，本次不执行。")
         # 未指定方向的数量任务让策略决定从哪侧开始，明确的格子和距离边界保持固定。

@@ -53,7 +53,7 @@ class CareRunner:
         print(f"[资源] {water} · 体力 {state.stamina:g} · 背包空位 {slots}"
               f" · {'有' if state.scythe_slot() is not None else '无'}镰刀")
         if state.v5:
-            from agent.production_runner import land_report
+            from agent.preflight.production import land_report
             message = land_report(farm)
             self.log.record("land_survey", message=message)
             print(message)

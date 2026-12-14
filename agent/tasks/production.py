@@ -1,4 +1,4 @@
-"""V5 按地块拆分生产步骤，在开工前为整格预留资源。"""
+"""解析农业生产指令并按地块拆分操作。"""
 
 import re
 from dataclasses import dataclass
@@ -6,14 +6,12 @@ from dataclasses import dataclass
 from agent.tasks.parsing import parse_number
 from game.constants import OBSTACLES, PLANT, PLOT, PRODUCE, SEEDS, TILL, WATER, WATERING_CAN
 from game.farm import Farm
-from game.models import Observation
 from runtime.errors import StopRun
 
 TOOLS = {
     "clear_weeds": "Scythe", "clear_twig": "Axe", "clear_stone": "Pickaxe",
     TILL: "Hoe", WATER: WATERING_CAN,
 }
-_COSTS = {"clear_weeds": 0, "clear_twig": 2, "clear_stone": 2, TILL: 2, PLANT: 0, WATER: 2}
 
 
 @dataclass(frozen=True)
@@ -66,46 +64,6 @@ class ProductionTask:
                         steps.append(WATER)
             jobs[name] = steps
         return jobs
-
-
-def cost(steps: list[str]) -> int:
-    return sum(_COSTS[step] for step in steps)
-
-
-def unavailable(state: Observation, steps: list[str], seed: str | None, *, incoming: int = 0) -> str | None:
-    """可传一格的剩余步骤，也可传模型选中的整批步骤做总量校验。"""
-    # incoming 只给出发前的 V6 规划使用。返场与每次执行检查均依据实有库存。
-    if PLANT in steps and state.seeds().get(seed, 0) + incoming < steps.count(PLANT):
-        return "指定品种的种子不足"
-    for step in steps:
-        tool = TOOLS.get(step)
-        item_id = {"Scythe": "47", WATERING_CAN: "WateringCan"}.get(tool, tool)
-        if tool and not any(item and item.item_id == item_id and name == tool
-                            for item, name in zip(state.bag, state.inventory)):
-            return f"缺少工具 {tool}"
-    if WATER in steps and (state.water_left or 0) < steps.count(WATER):
-        return "水壶余量不足"
-    if state.stamina < cost(steps) + 1:
-        return "体力不足，需保留至少 1 点"
-    return None
-
-
-def max_batch(state: Observation, jobs: dict[str, list[str]], seed: str | None,
-              limit: int | None = None, *, incoming: int = 0) -> int:
-    """求可完整完成的最大格数，具体地块留给模型选择。"""
-    seeds, water = state.seeds().get(seed, 0) + incoming, max(0, state.water_left or 0)
-    limit = len(jobs) if limit is None else limit
-    # 相同格数、种子和用水量只保留最低体力成本，兼容湿地和已播未浇的续作。
-    budgets = {(0, 0, 0): 0}
-    for steps in jobs.values():
-        if unavailable(state, steps, seed, incoming=incoming):
-            continue
-        for (count, s, w), energy in list(budgets.items()):
-            key = (count + 1, s + steps.count(PLANT), w + steps.count(WATER))
-            total = energy + cost(steps)
-            if key[0] <= limit and key[1] <= seeds and key[2] <= water and total + 1 <= state.stamina:
-                budgets[key] = min(total, budgets.get(key, total))
-    return max(key[0] for key in budgets)
 
 
 _ROWS = (("A", r"上[面边方的]*[一1]?[排行]|第[一1][排行]|A[排行]"),

@@ -6,17 +6,19 @@ import re
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from agent.batch import capacity
 from agent.dispatch import resolve
-from agent.journey import JourneyAnalysis, analyze_journey
-from agent.memory.journey import JourneyMemory
-from agent.memory.production import ProductionMemory
 from agent.memory.session import SessionMemory
-from agent.production_runner import remaining
+from agent.preflight.journey import JourneyAnalysis, analyze_journey, pending_journey
+from agent.preflight.production import (
+    analyze_production,
+    available_plots,
+    pending_production,
+    remaining,
+)
+from agent.preflight.watering import analyze_watering
 from agent.tasks.care import CareTask
-from agent.tasks.journey import JourneyTask, budget
-from agent.tasks.production import ProductionTask, max_batch, parse_production
-from agent.tasks.watering import targets
+from agent.tasks.journey import JourneyTask
+from agent.tasks.production import ProductionTask
 from game.constants import GRAB, JOURNEY_ID, SAMPLE_PLAYERS, SCYTHE, WATER
 from game.farm import Farm
 from game.observation import inspect
@@ -56,20 +58,13 @@ def _progress(cp=None, trip=None):
 
 def _pending(raw, root, world, farm):
     if world:
-        trip = JourneyMemory(root).latest(raw)
-        if trip and trip.phase != "done":
-            trip.check(raw)
+        trip = pending_journey(raw, root)
+        if trip:
             return _progress(trip.production, trip)
     elif farm.state.v5:
-        memory = ProductionMemory(root)
-        # 未确认的动作禁止重发。上批结束后另行收获或浇水，也会使旧进度失效。
-        if memory.previous_text(raw, require_confirmed=True):
-            try:
-                cp = memory.latest(raw)
-            except StopRun:
-                return None
-            if cp and remaining(cp):
-                return _progress(cp)
+        cp = pending_production(raw, root)
+        if cp:
+            return _progress(cp)
     return None
 
 
@@ -93,7 +88,7 @@ def state(raw: dict, root: Path) -> dict:
         else:
             thirsty = len(farm.dry)
         if obs.v5:
-            available = len(ProductionTask("grow", "472").jobs(farm))
+            available = available_plots(farm)
             actions.extend(("grow", "clear", "till", "plant"))
     if world and world.time < CLOSE:
         if location != "SeedShop":
@@ -156,35 +151,9 @@ def _journey(analysis, info):
     elif plan:
         info.update(expected=plan.expected, feasible=plan.feasible, purchase=plan.purchase,
                     price=plan.price, reason=plan.reason)
-        if plan.purchase and task.buy is None and kind == "grow":
-            info["stockFeasible"] = budget(replace(task, cap=0), analysis.world, analysis.farm).feasible
+        info["stockFeasible"] = analysis.stock_feasible
         if kind == "outbound" and analysis.world.time >= CLOSE:
             raise StopRun("杂货店今天已经打烊。")
-
-
-def _production(task, raw, root, farm, info):
-    memory = ProductionMemory(root)
-    previous = memory.previous_text(raw, require_confirmed=True)
-    if task.mode == "resume" or (previous and not task.extra and parse_production(previous) == task):
-        cp = memory.latest(raw)
-        if not cp:
-            raise StopRun("当前没有可以继续的种植任务。")
-        todo = remaining(cp)
-        info.update(kind="resume" if todo else "repeat", seed=cp.task.seed, expected=cp.expected,
-                    feasible=len(cp.steps) - len(todo) + max_batch(farm.state, todo, cp.task.seed))
-        return cp
-    if task.extra and not task.seed:
-        cp = memory.latest(raw)
-        if not cp or not cp.task.seed:
-            raise StopRun("请指定要种植的作物。")
-        task = replace(task, seed=cp.task.seed)
-    jobs = task.jobs(farm)
-    expected = task.quantity or len(jobs)
-    feasible = max_batch(farm.state, jobs, task.seed, expected)
-    info.update(kind=task.mode, seed=task.seed, expected=expected, feasible=feasible)
-    if feasible < expected:
-        info["reason"] = "可用土地、种子、工具、水量或体力不足。"
-    return task
 
 
 def prepare(text: str, raw: dict, root: Path) -> Prepared:
@@ -219,8 +188,14 @@ def prepare(text: str, raw: dict, root: Path) -> Prepared:
     if task.mode in ("survey", "report"):
         return Prepared(text, info, clock, (text, farm, task))
     if isinstance(task, ProductionTask):
-        task = _production(task, raw, root, farm, info)
+        analysis = analyze_production(text, raw, root)
+        info.update(kind=analysis.kind, seed=analysis.task.seed,
+                    expected=analysis.expected, feasible=analysis.feasible)
+        if not analysis.checkpoint and analysis.feasible < analysis.expected:
+            info["reason"] = "可用土地、种子、工具、水量或体力不足。"
         info["stock"] = farm.state.seeds().get(info["seed"], 0)
+        # 续作绑定已核实的原批次，新任务绑定解析后的品种和范围。
+        task = analysis.checkpoint or analysis.task
     elif isinstance(task, CareTask):
         if task.mode == "resume":
             info["kind"] = "care"  # 由采收执行器列出可选的后续范围
@@ -228,9 +203,7 @@ def prepare(text: str, raw: dict, root: Path) -> Prepared:
             jobs = task.jobs(farm)
             info.update(kind=task.mode, seed=task.seed, expected=task.quantity or len(jobs), feasible=len(jobs))
     else:
-        if task.mode == "next":
-            last = SessionMemory(root).latest(raw)
-            task = task.continuation(last["strategy"] if last and last.get("version") != 4 else None)
-        count = len(targets(task, farm).dry)
-        info.update(kind="water", expected=count, feasible=min(count, capacity(task, farm.state)))
+        analysis = analyze_watering(task, raw, farm, SessionMemory(root))
+        task = analysis.task
+        info.update(kind="water", expected=len(analysis.selected.dry), feasible=analysis.feasible)
     return Prepared(text, info, clock, (text, farm, task))

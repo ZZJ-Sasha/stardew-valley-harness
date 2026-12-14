@@ -2,16 +2,23 @@
 
 from collections import Counter
 from contextlib import closing
-from dataclasses import asdict, replace
+from dataclasses import asdict
 from time import monotonic
 
 from agent.batch import MAX_PLANS
 from agent.llm.bailian import Bailian, Response
 from agent.memory.production import Checkpoint, ProductionMemory
+from agent.preflight.production import (
+    analyze_production,
+    cost,
+    land_report,
+    max_batch,
+    remaining,
+    unavailable,
+)
 from agent.production_plan import request, validate
 from agent.runner import finish
 from agent.skills import SkillExecutor, Unavailable
-from agent.tasks.production import ProductionTask, cost, max_batch, parse_production, unavailable
 from game.adapter import AdapterError, StarDojoAdapter
 from game.constants import PLANT, WATER
 from game.farm import Farm
@@ -27,30 +34,6 @@ ITEMS = {"472": "防风草种子", "477": "羽衣甘蓝种子", "388": "木材",
 STRATEGIES = {"save_energy": "节省体力", "short_walk": "少走路", "balanced": "兼顾距离和体力"}
 ROUTES = {"nearest_first": "就近", "snake": "蛇形", "left_to_right": "从左往右",
           "right_to_left": "从右往左"}
-
-
-def land_report(farm: Farm) -> str:
-    state = farm.state
-    kinds = {"weeds": "杂草", "twig": "小树枝", "stone": "小石块"}
-    counts = Counter()
-    for t in state.land.values():
-        if t.seed_id:
-            counts["已有作物"] += 1
-        elif t.tillable:
-            counts["裸地"] += 1
-        elif t.plantable:
-            counts["已锄湿地" if t.watered else "已锄干地"] += 1
-        else:
-            counts[kinds.get(t.obstacle, "不可用")] += 1
-    seeds = state.seeds()
-    return ("[土地] " + " · ".join(f"{k} {n} 格" for k, n in counts.items())
-            + f"\n[可生产] {len(ProductionTask('grow', '472').jobs(farm))} 格"
-            + f" · 防风草种子 {seeds['472']} 颗 · 羽衣甘蓝种子 {seeds['477']} 颗"
-            + f" · 水 {state.water_left} · 体力 {state.stamina:g}")
-
-
-def remaining(cp: Checkpoint) -> dict[str, list[str]]:
-    return {n: steps[len(cp.done[n]):] for n, steps in cp.steps.items() if cp.done[n] != steps}
 
 
 def describe(steps: dict[str, list[str]]) -> str:
@@ -123,25 +106,14 @@ class ProductionRunner:
     def _run(self, text, preview):
         raw, farm = self.observe("production_start")
         self.report("land_survey", land_report(farm))
-        task = ProductionTask("resume") if text.strip() == "继续" else parse_production(text)
-        if not task:
-            raise StopRun("请指定生产任务。")
+        analysis = analyze_production(text, raw, self.log.directory.parent)
+        task = analysis.task
         if task.mode == "survey":
             self.survey_progress(raw)
             return "success", "已检查土地，未操作游戏。"
-        previous = self.memory.previous_text(raw, require_confirmed=True)
-        if task.mode == "resume" or (not task.extra and previous and parse_production(previous) == task):
-            cp = self.memory.latest(raw)
-            if cp is None:
-                raise StopRun("本次读档没有可核实的生产任务，请重新指定任务。")
-            if task.mode == "resume" and text.strip() != "继续":
-                requested = "".join(text.split()).rstrip("。！!")
-                if requested not in {"grow": ("继续种植", "继续未完成的种植"),
-                                     "plant": ("继续播种",), "clear": ("继续清理",),
-                                     "till": ("继续整地", "继续锄地")}[cp.task.mode]:
-                    raise StopRun("续作指令与原批次的生产任务不一致。")
-            self.cp = cp
-            todo = remaining(cp)
+        if analysis.checkpoint is not None:
+            self.cp = cp = analysis.checkpoint
+            todo = analysis.jobs
             self.report("production_resume", f"[上批] {cp.run_id} · 锁定 {' '.join(cp.steps)}"
                         + ("\n" + describe(todo) if todo else ""), source=cp.run_id, remaining=todo,
                         resolved=len(cp.steps) - len(todo), expected=cp.expected)
@@ -152,14 +124,7 @@ class ProductionRunner:
             if preview:
                 return "preview", "仅展示上批剩余步骤，没有发送动作。"
             return self.execute(raw, farm)
-        if task.extra and not task.seed:
-            last = self.memory.latest(raw)
-            if not last or not last.task.seed:
-                raise StopRun("没有可沿用的品种，请指定防风草或羽衣甘蓝。")
-            task = replace(task, seed=last.task.seed)
-        jobs = task.jobs(farm)
-        expected = task.quantity or len(jobs)
-        count = max_batch(farm.state, jobs, task.seed, expected)
+        jobs, expected, count = analysis.jobs, analysis.expected, analysis.feasible
         if count < expected:
             self.shortage(task, farm.state, jobs, expected, count)
         if not count:

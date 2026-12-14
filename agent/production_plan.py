@@ -5,8 +5,9 @@ from dataclasses import dataclass
 
 from agent.llm.bailian import MODEL, Response
 from agent.llm.prompts import PRODUCTION
+from agent.preflight.production import cost, max_batch, unavailable
 from agent.routes import route
-from agent.tasks.production import TOOLS, ProductionTask, cost, max_batch, unavailable
+from agent.tasks.production import TOOLS, ProductionTask
 from agent.tasks.watering import STRATEGIES
 from game.constants import PLANT, PLOT, PRODUCE, WATER
 from game.farm import Farm
