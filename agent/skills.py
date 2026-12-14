@@ -5,11 +5,11 @@ from typing import Protocol
 
 from watering.adapter import StarDojoAdapter
 from watering.evaluator import Goal, Observation, PRODUCE, StopRun, WATERING_CAN, evaluate
-from watering.harness import Harness
+from watering.harness import Harness, check_water_land
 from watering.policy import decide_nearby
 from watering.recorder import Recorder
 
-from .land_skills import AdjacentSkill, ClearSkill, TOOLS, Unavailable
+from .land_skills import AdjacentSkill, ClearSkill, PlantSkill, TillSkill, TOOLS, Unavailable, land_at
 
 WATER = "water_crop"
 GRAB = "harvest_crop"
@@ -24,7 +24,7 @@ class Skill(Protocol):
     def execute(self, harness: Harness, state: Observation, goal: Goal) -> Observation: ...
 
     def verify(self, before: Observation, after: Observation, goal: Goal) -> dict[str, int] | None:
-        """验证完毕返回产物增量；None 表示没有足够的完成证据。"""
+        """验证完毕返回背包净变化，None 表示没有足够的完成证据。"""
         ...
 
 
@@ -42,6 +42,7 @@ class WaterSkill:
         return harness.run(goal, expected=state)
 
     def verify(self, before: Observation, after: Observation, goal: Goal) -> dict[str, int] | None:
+        check_water_land(goal, before, after)
         if not evaluate(goal, before, after):
             return None
         if before.water_left - 1 != after.water_left or before.bag != after.bag:
@@ -77,6 +78,11 @@ class HarvestSkill(AdjacentSkill):
         if (after.save_id != before.save_id or not after.v4 or before.dead != after.dead
                 or after.water_left != before.water_left or goal.tile in after.dead):
             raise StopRun("采收期间存档或地块出现异常变化。")
+        if before.v5:
+            old, new = land_at(before, goal), land_at(after, goal)
+            if (after.land != {**before.land, old.id: new} or new.obstacle
+                    or before.seeds() != after.seeds() or before.load_id != after.load_id):
+                raise StopRun("采收期间种子或非目标土地发生变化。")
         for old, new in ((before.crops, after.crops), (before.details, after.details)):
             expected = old.copy()
             expected.pop(goal.tile)
@@ -108,6 +114,7 @@ class SkillExecutor:
         self.skills: dict[str, Skill] = {
             WATER: WaterSkill(), GRAB: HarvestSkill(), SCYTHE: ScytheHarvestSkill(),
             **{f"clear_{kind}": ClearSkill(kind) for kind in TOOLS},
+            "till_soil": TillSkill(), "plant_seed": PlantSkill(),
         }
 
     def perform(self, name: str, goal: Goal, before: Observation) -> Outcome:

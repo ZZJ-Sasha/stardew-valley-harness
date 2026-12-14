@@ -19,7 +19,7 @@ internal static class Production
         if (!Active || LoadId.Length == 0 || !ExperimentFarm.IsAllowed() || map.Name != "Farm"
             || Game1.year != 1 || Game1.currentSeason != "spring" || Game1.dayOfMonth != 2
             || Game1.timeOfDay is < 600 or >= 2400 || map.GetWeather().Weather != "Sun"
-            || parts.Length != 4 || parts[1].Length != 2 || parts[2].Length != 2
+            || parts.Length != (parts[0] == "till_soil" ? 3 : 4) || parts[1].Length != 2 || parts[2].Length != 2
             || !int.TryParse(parts[1], out var x) || !int.TryParse(parts[2], out var y)
             || !ExperimentFarm.InPlot(x, y) || player.FacingDirection is < 0 or > 3
             || player.TilePoint.ToVector2() + Utility.DirectionsTileVectors[player.FacingDirection] != new Vector2(x, y))
@@ -27,6 +27,22 @@ internal static class Production
 
         var t = Read(x, y);
         var tool = player.CurrentTool;
+        if (parts[0] == "till_soil")
+        {
+            if (!t.tillable || tool is not Hoe || tool.UpgradeLevel != 0 || player.Stamina < 3)
+                return false;
+            tool.DoFunction(map, x * 64 + 32, y * 64 + 32, 0, player);
+            return true;
+        }
+        if (parts[0] == "plant_seed")
+        {
+            if (!t.plantable || parts[3] is not ("472" or "477") || player.Stamina < 1
+                || player.ActiveObject is not { } seeds || seeds.QualifiedItemId != "(O)" + parts[3]
+                || seeds.Stack < 1 || !map.CanPlantSeedsHere(parts[3], x, y, false, out _))
+                return false;
+            // 游戏执行播种并消耗一颗种子。不得自行写入作物或扣减库存。
+            return Utility.tryToPlaceItem(map, seeds, x * 64 + 32, y * 64 + 32);
+        }
         if (parts[0] != "clear_tile" || t.obstacle_id != parts[3] || t.tilled || t.seed_id != null
             || tool == null || player.Stamina < (t.obstacle == "weeds" ? 1 : 3)
             || !map.Objects.TryGetValue(t.position, out var obj))

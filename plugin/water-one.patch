@@ -92,7 +92,7 @@ index c4cafc2..ef66191 100644
 -            if (parts.Length > 1)
 +            string methodName = parts[0];
 +            if (methodName is not ("observe_v2" or "move" or "choose_item" or "turn" or "use" or "water_crop"
-+                or "clear_tile" or "harvest_crop" or "harvest_with_scythe" or "exit_title" or "load_game_record"))
++                or "clear_tile" or "till_soil" or "plant_seed" or "harvest_crop" or "harvest_with_scythe" or "exit_title" or "load_game_record"))
 +                return "blocked";
 +
 +            if (methodName == "load_game_record")
@@ -117,7 +117,7 @@ index c4cafc2..ef66191 100644
 +                    || Game1.activeClickableMenu != null || Game1.eventUp || Game1.dialogueUp || Game1.paused
 +                    || Game1.fadeToBlack || Game1.player.UsingTool || !Game1.player.canMove)
 +                    return "blocked";
-+                if (methodName == "clear_tile")
++                if (methodName is "clear_tile" or "till_soil" or "plant_seed")
 +                {
 +                    try
 +                    {
@@ -648,7 +648,7 @@ new file mode 100644
 index 0000000..9af22d2
 --- /dev/null
 +++ b/StardojoMod/actions/ExperimentFarm.cs
-@@ -0,0 +1,104 @@
+@@ -0,0 +1,105 @@
 +using Microsoft.Xna.Framework;
 +using StardewModdingAPI;
 +using StardewValley;
@@ -712,7 +712,8 @@ index 0000000..9af22d2
 +                || Game1.timeOfDay is < 600 or >= 2400 || Game1.currentLocation.GetWeather().Weather != "Sun"
 +                || parts.Length != 4 || parts[1].Length != 2 || parts[2].Length != 2
 +                || !int.TryParse(parts[1], out int x) || !int.TryParse(parts[2], out int y)
-+                || !InPlot(x, y) || parts[3] != (x == 59 && y == 18 ? "477" : "472"))
++                || !InPlot(x, y) || (Production.Active ? parts[3] is not ("472" or "477")
++                                                       : parts[3] != (x == 59 && y == 18 ? "477" : "472")))
 +                return null;
 +            tile = new Vector2(x, y);
 +            seed = parts[3];

@@ -1,16 +1,16 @@
 """每次发一个动作，由新观察决定是否继续。"""
 
 import time
-from dataclasses import asdict
+from dataclasses import asdict, replace
 
 from .adapter import AdapterError, RequestTimeout, StarDojoAdapter
-from .evaluator import Goal, Observation, SAMPLE_PLAYERS, StopRun, WATERING_CAN, evaluate, inspect
+from .evaluator import Goal, Observation, PRODUCTION_ID, SAMPLE_PLAYERS, StopRun, WATERING_CAN, evaluate, inspect
 from .policy import Action, decide
 from .recorder import Recorder
 
 
 def validate(action: Action, goal: Goal, state: Observation) -> None:
-    if state.busy or state.stamina < 3 or state.watered(goal):
+    if state.busy or state.drops_pending or state.stamina < 3 or state.watered(goal):
         raise StopRun("当前角色或目标状态不允许操作。")
     slot = state.can_slot()
     direction = goal.approaches().get(state.position)
@@ -27,6 +27,24 @@ def validate(action: Action, goal: Goal, state: Observation) -> None:
     raise StopRun("动作、站位或工具与目标不符。")
 
 
+def check_water_land(goal: Goal, before: Observation, after: Observation) -> None:
+    """V5 浇水时除目标干湿和需水标记外，整块实验田保持原状。"""
+    if not before.v5:
+        return
+    if (after.save_id != PRODUCTION_ID or after.load_id != before.load_id or after.drops_pending
+            or after.dead != before.dead or after.bag != before.bag):
+        raise StopRun("浇水期间存档或背包异常变化。")
+    crop = after.details.get(goal.tile)
+    tile = next((t for t in before.land.values() if t.position == goal.tile), None)
+    if not crop or not tile or tile.seed_id != goal.seed:
+        raise StopRun("浇水目标作物已变化。")
+    updated = replace(before.details[goal.tile], needs_water=crop.needs_water)
+    wet_tile = replace(tile, watered=after.watered(goal))
+    if (after.land != {**before.land, tile.id: wet_tile}
+            or after.details != {**before.details, goal.tile: updated}):
+        raise StopRun("浇水期间地块或作物出现非预期变化。")
+
+
 class Harness:
     def __init__(self, adapter: StarDojoAdapter, recorder: Recorder, policy=decide, *,
                  stop_on_timeout: bool = False):
@@ -41,7 +59,7 @@ class Harness:
         self.recorder.snapshot(raw, step=step, phase=phase)
         return state
 
-    def _execute(self, action: Action, step: int, target: Goal | None = None) -> bool | None:
+    def _execute(self, action: Action, step: int, target: Goal | None = None, *, v5=False) -> bool | None:
         calls = {
             "move": self.adapter.move,
             "choose_item": self.adapter.choose_item,
@@ -56,7 +74,8 @@ class Harness:
             name, args = action.name, action.args
         self.recorder.record("action", step=step, name=name, args=args)
         try:
-            result = calls[name](*args)
+            options = {"v5": True} if name == "water_crop" and v5 else {}
+            result = calls[name](*args, **options)
         except RequestTimeout:
             self.recorder.record("timeout", step=step, name=name)
             # 批量任务不能让不确定的动作影响下一株。保留单株模式的只读复核。
@@ -74,7 +93,10 @@ class Harness:
             after = self.observe(step, "after_use")
             if after.position != before.position:
                 raise StopRun("浇水期间角色位置发生变化。")
+            check_water_land(goal, before, after)
             if evaluate(goal, before, after):
+                if before.v5 and after.water_left != before.water_left - 1:
+                    raise StopRun("浇水后水量变化与单格用量不一致。")
                 self.recorder.record("success", step=step, tile=goal.tile, seed=goal.seed,
                                      before=False, after=True, watered=1)
                 print(f"[验证] {goal.tile} isWatered false → true")
@@ -116,7 +138,7 @@ class Harness:
                 validate(action, goal, fresh)
                 state = fresh
                 print("[执行] 使用水壶")
-            result = self._execute(action, step, goal if expected is not None else None)
+            result = self._execute(action, step, goal if expected is not None else None, v5=state.v5)
             history.append(action)
             if action.name == "use":
                 after = self._verify_use(goal, state, step)
@@ -124,6 +146,10 @@ class Harness:
                     print("[完成] 成功浇水 1 株")
                 return after
             next_state = self.observe(step, "after_action")
+            if state.v5 and next_state != replace(state, position=next_state.position,
+                                                   facing=next_state.facing, item=next_state.item,
+                                                   slot=next_state.slot):
+                raise StopRun("浇水准备期间土地或资源已变化。")
             if next_state.save_id != state.save_id or next_state.bag != state.bag or next_state.dead != state.dead:
                 raise StopRun("执行时存档、背包或枯死地块发生变化。")
             if next_state.crops != state.crops:

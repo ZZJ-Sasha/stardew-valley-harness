@@ -4,7 +4,7 @@ import json
 import socket
 import time
 
-from .evaluator import OBSTACLES
+from .evaluator import OBSTACLES, PRODUCE
 
 
 class AdapterError(Exception):
@@ -106,20 +106,31 @@ class StarDojoAdapter:
             raise AdapterError("目标障碍物不属于实验样例。")
         self._ack(f"clear_tile%{x}%{y}%{obstacle_id}")
 
-    def water_crop(self, x: int, y: int, seed: str) -> None:
-        self._crop_command("water_crop", x, y, seed)
+    def till_soil(self, x: int, y: int) -> None:
+        _check_tile(x, y)
+        self._ack(f"till_soil%{x}%{y}")
 
-    def harvest_crop(self, x: int, y: int, seed: str) -> None:
-        self._crop_command("harvest_crop", x, y, seed)
+    def plant_seed(self, x: int, y: int, seed: str) -> None:
+        _check_tile(x, y)
+        if not isinstance(seed, str) or seed not in PRODUCE:
+            raise AdapterError("不支持该种子。")
+        self._ack(f"plant_seed%{x}%{y}%{seed}")
 
-    def harvest_with_scythe(self, x: int, y: int, seed: str) -> None:
-        self._crop_command("harvest_with_scythe", x, y, seed)
+    def water_crop(self, x: int, y: int, seed: str, *, v5: bool = False) -> None:
+        self._crop_command("water_crop", x, y, seed, v5)
 
-    def _crop_command(self, name: str, x: int, y: int, seed: str) -> None:
+    def harvest_crop(self, x: int, y: int, seed: str, *, v5: bool = False) -> None:
+        self._crop_command("harvest_crop", x, y, seed, v5)
+
+    def harvest_with_scythe(self, x: int, y: int, seed: str, *, v5: bool = False) -> None:
+        self._crop_command("harvest_with_scythe", x, y, seed, v5)
+
+    def _crop_command(self, name: str, x: int, y: int, seed: str, v5: bool) -> None:
         # 命令名由本地技能选择，地块、种子、采收方式在发包前先校验一次。
         allowed = {"water_crop": ("472", "477"), "harvest_crop": ("472",),
                    "harvest_with_scythe": ("477",)}
         _check_tile(x, y)
-        if seed not in allowed.get(name, ()) or seed != ("477" if (x, y) == (59, 18) else "472"):
+        original = "477" if (x, y) == (59, 18) else "472"
+        if seed not in allowed.get(name, ()) or (v5 is not True and seed != original):
             raise AdapterError("目标作物与原始实验田不一致。")
         self._ack(f"{name}%{x}%{y}%{seed}")

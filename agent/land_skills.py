@@ -6,7 +6,7 @@ from collections import Counter
 from dataclasses import replace
 
 from watering.adapter import RequestTimeout
-from watering.evaluator import Goal, LandTile, Observation, OBSTACLES, PRODUCTION_ID, StopRun
+from watering.evaluator import Goal, LandTile, Observation, OBSTACLES, PRODUCE, PRODUCTION_ID, StopRun
 from watering.harness import Harness
 from watering.policy import Unreachable, nearby_approaches
 
@@ -41,7 +41,8 @@ class AdjacentSkill(ABC):
             step += 1
             harness.recorder.record("action", step=step, name=name, args=args)
             try:
-                result = getattr(harness.adapter, name)(*args)
+                options = {"v5": True} if state.v5 and name in ("harvest_crop", "harvest_with_scythe") else {}
+                result = getattr(harness.adapter, name)(*args, **options)
             except RequestTimeout:
                 harness.recorder.record("timeout", step=step, name=name)
                 raise
@@ -74,6 +75,8 @@ class AdjacentSkill(ABC):
         if index is not None and current.slot != index:
             send("choose_item", index)
             current = read_back()
+            if current.slot != index or current.position != stand:
+                raise StopRun("选择工具失败或站位已变化。")
         if current.facing != approaches[stand]:
             send("turn", approaches[stand])
             current = read_back()
@@ -96,7 +99,7 @@ class AdjacentSkill(ABC):
             after = harness.observe(step, "after_" + name)
             if after.position != stand:
                 raise StopRun("技能执行后角色意外移动。")
-            if self.verify(state, after, goal) is not None:
+            if self.verify(state, after, goal) is not None and not after.drops_pending:
                 if name != "clear_tile" or previous == after:
                     return after
             previous = after
@@ -132,6 +135,17 @@ def _contents(state: Observation) -> Counter:
     return counts
 
 
+def _drops(before: Observation, after: Observation) -> dict[str, int]:
+    # 清杂和锄地都可能触发原生掉落。只接受净增加，种子与农产品须保持不变。
+    prior, current = _contents(before), _contents(after)
+    if prior - current or before.seeds() != after.seeds() or before.products() != after.products():
+        raise StopRun("清理或锄地期间背包物品异常变化。")
+    gained = Counter()
+    for (item, _), amount in (current - prior).items():
+        gained[item] += amount
+    return dict(gained)
+
+
 TOOLS = {"weeds": "Scythe", "twig": "Axe", "stone": "Pickaxe"}
 
 
@@ -162,15 +176,78 @@ class ClearSkill(AdjacentSkill):
 
     def verify(self, before, after, goal):
         new = check_surroundings(before, after, goal)
-        prior, current = _contents(before), _contents(after)
-        if prior - current or before.seeds() != after.seeds() or before.products() != after.products():
-            raise StopRun("清理期间背包物品异常变化。")
+        gained = _drops(before, after)
         if new == land_at(before, goal) or after.busy or after.drops_pending:
             return None
         if (new.obstacle or new.occupied or not new.tillable or new.tilled or new.seed_id
                 or goal.tile in after.crops or goal.tile in after.details):
             raise StopRun("清理后目标未形成可锄裸地。")
-        gained = Counter()
-        for (item, _), amount in (current - prior).items():
-            gained[item] += amount
-        return dict(gained)
+        return gained
+
+
+class TillSkill(AdjacentSkill):
+    def slot(self, state, goal):
+        return next((i for i, stack in enumerate(state.bag)
+                     if stack and stack.item_id == "Hoe" and state.inventory[i] == "Hoe"), None)
+
+    def can_execute(self, state, goal):
+        tile = land_at(state, goal)
+        if tile.occupied or tile.tilled or not tile.tillable:
+            raise StopRun("只能锄没有作物或障碍的裸地。")
+        if self.slot(state, goal) is None:
+            return "缺少锄头"
+        if state.stamina < 3:
+            return "体力不足"
+        return None
+
+    def command(self, state, goal):
+        return "till_soil", goal.tile
+
+    def verify(self, before, after, goal):
+        new = check_surroundings(before, after, goal)
+        gained = _drops(before, after)
+        if new == land_at(before, goal) or after.busy or after.drops_pending:
+            return None
+        if not new.tilled or not new.plantable or new.occupied or new.watered or goal.tile in after.crops:
+            raise StopRun("未形成可播种的干耕地。")
+        return gained
+
+
+class PlantSkill(AdjacentSkill):
+    def slot(self, state, goal):
+        return next((i for i, stack in enumerate(state.bag) if stack and stack.item_id == goal.seed), None)
+
+    def can_execute(self, state, goal):
+        tile = land_at(state, goal)
+        if goal.seed not in PRODUCE or tile.occupied or not tile.tilled or not tile.plantable:
+            raise StopRun("目标种子或待播种耕地不符合要求。")
+        if self.slot(state, goal) is None:
+            return "指定种子已用完"
+        if state.stamina < 1:
+            return "体力不足"
+        return None
+
+    def command(self, state, goal):
+        return "plant_seed", (*goal.tile, goal.seed)
+
+    def verify(self, before, after, goal):
+        old, new = land_at(before, goal), check_surroundings(before, after, goal)
+        # 最后一颗种子用完时槽位会清空，按全背包、同品种同品质核算。
+        prior, current = _contents(before), _contents(after)
+        index = self.slot(before, goal)
+        if index is None:
+            raise StopRun("播种前没有可核实的种子。")
+        stack = before.bag[index]
+        expected = prior.copy()
+        expected[goal.seed, stack.quality] -= 1
+        if current != prior and current != expected:
+            raise StopRun("播种后种子消耗或其他物品数量异常。")
+        if new != old:
+            crop = after.details.get(goal.tile)
+            if (new.seed_id != goal.seed or new.watered != old.watered or not new.tilled
+                    or after.crops.get(goal.tile) != (goal.seed, old.watered)
+                    or not crop or crop.seed != goal.seed or crop.ready):
+                raise StopRun("播种后作物品种、生长状态或土壤干湿不符。")
+        if new == old or current == prior or after.busy or after.drops_pending:
+            return None
+        return {goal.seed: -1}
