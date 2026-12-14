@@ -35,6 +35,22 @@ class CommandTests(TestCase):
             game.assert_not_called()
             model.assert_not_called()
 
+    def test_farm_management_and_water_use_separate_paths(self):
+        with patch("agent.batch.BatchRunner") as water, patch("agent.care_runner.CareRunner") as care:
+            self.assertEqual(self.invoke("plan", "成熟的收获，缺水的浇水"), 0)
+            care.return_value.run.assert_called_once_with("成熟的收获，缺水的浇水", preview=True)
+            water.assert_not_called()
+            self.assertEqual(self.invoke("agent", "把上排剩下的全部浇完"), 0)
+            water.return_value.run.assert_called_once_with("把上排剩下的全部浇完", preview=False)
+
+    def test_inspect_mixed_farm_without_a_key_or_action(self):
+        from tests.test_farm_state import mixed_frame
+        with patch("main.StarDojoAdapter") as game, patch("agent.care_runner.Bailian") as model:
+            game.return_value.observe.return_value = mixed_frame()
+            self.assertEqual(self.invoke("agent", "检查还有没有成熟的作物"), 0)
+            model.assert_not_called()
+            self.assertEqual([c[0] for c in game.return_value.method_calls], ["observe"])
+
     def test_v1_and_agent_share_the_same_lock(self):
         with main.game_lock(), patch("agent.model.Bailian") as model, patch("main.Harness") as skill:
             self.assertEqual(self.invoke("agent", "浇一株"), 1)

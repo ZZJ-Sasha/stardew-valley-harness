@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from watering.adapter import AdapterError, StarDojoAdapter
-from watering.evaluator import Goal, StopRun, inspect
+from watering.evaluator import Goal, SAMPLE_PLAYERS, StopRun, inspect
 from watering.harness import Harness
 from watering.recorder import Recorder
 
@@ -35,11 +35,11 @@ def doctor(adapter: StarDojoAdapter) -> None:
     raw = adapter.observe()
     print(f"[连接] 127.0.0.1:{adapter.port} 已返回观察")
     if raw.get("WorldReady") is False:
-        print("[提示] 游戏尚未载入，请手动选择 Agent Farming。")
+        print("[提示] 未载入存档。综合管理选 Agent V4，原样例选 Agent Farming。")
         return
     state = inspect(raw)
-    print(f"[插件] {'V2 动态目标，可用 V3 批量模式' if state.v2 else 'V1 单株模式'}")
-    print(f"[就绪] Agent Farming · Farm {state.position}，角色{'正忙' if state.busy else '空闲'}")
+    print(f"[插件] {'V4 采收与浇水' if state.v4 else 'V2 动态目标' if state.v2 else 'V1 单株模式'}")
+    print(f"[就绪] {SAMPLE_PLAYERS[state.save_id]} · Farm {state.position}，角色{'正忙' if state.busy else '空闲'}")
 
 
 def observe(adapter: StarDojoAdapter) -> None:
@@ -48,11 +48,15 @@ def observe(adapter: StarDojoAdapter) -> None:
     goal = Goal()
     log = Recorder(RUNS)
     log.snapshot(raw, step=0, phase="observe")
-    print(f"[观察] Agent Farming · Farm {state.position}，面向{'上右下左'[state.facing]}方")
+    print(f"[观察] {SAMPLE_PLAYERS[state.save_id]} · Farm {state.position}，面向{'上右下左'[state.facing]}方")
     print(f"[背包] 当前 {state.item}，体力 {state.stamina:g}")
     print(f"[农场] {len(state.crops)} 株存活，{sum(not wet for _, wet in state.crops.values())} 株未浇水")
     print(f"[记录] {log.directory}")
-    print(f"[目标] {goal.tile} {'已浇水' if state.watered(goal) else '尚未浇水'}")
+    if state.v4:
+        from agent.world import Farm
+        print(f"[分类] {Farm(state).survey()}")
+    elif goal.tile in state.crops:
+        print(f"[目标] {goal.tile} {'已浇水' if state.watered(goal) else '尚未浇水'}")
 
 
 @contextmanager
@@ -73,9 +77,9 @@ def command_line():
     commands.add_parser("doctor", help="检查本机安装及游戏连接")
     commands.add_parser("observe", help="读取样例农场状态和截图")
     commands.add_parser("water-one", help="按原有规则给 (64, 18) 浇水")
-    for name, help_text in (("plan", "只预览整批目标与资源预算"), ("agent", "检查农场或按策略连续浇水")):
+    for name, help_text in (("plan", "只预览整批目标与资源预算"), ("agent", "检查农场、采收或浇水")):
         sub = commands.add_parser(name, help=help_text)
-        sub.add_argument("task", help="中文浇水任务，例如“浇上排最右三株”")
+        sub.add_argument("task", help="中文任务，例如“成熟的收获，缺水的浇水”")
     commands.add_parser("replay", help="离线回放本地轨迹").add_argument("run_id")
     return parser.parse_args()
 
@@ -101,8 +105,14 @@ def main() -> int:
                 else:
                     # 只读检查和已湿提示无需初始化百炼客户端。
                     from agent.batch import BatchRunner
+                    from agent.care import parse_care
+                    from agent.care_runner import CareRunner
                     from agent.choices import offer
-                    BatchRunner(adapter, None, log, offer=offer).run(args.task, preview=args.command == "plan")
+                    if parse_care(args.task):
+                        runner = CareRunner(adapter, None, log)
+                    else:
+                        runner = BatchRunner(adapter, None, log, offer=offer)
+                    runner.run(args.task, preview=args.command == "plan")
         return 0
     except KeyboardInterrupt:
         print("[停止] 已中断，不再发送指令。", file=sys.stderr)
