@@ -30,7 +30,7 @@ index c4cafc2..ef66191 100644
  
              drawMethod = helper.Reflection.GetMethod(Game1.game1, "Draw", false);
  
-@@ -85,13 +85,20 @@ namespace observeSpaceTest
+@@ -85,13 +85,22 @@ namespace observeSpaceTest
  
              Task.Run(() => StartServer(port));
  
@@ -39,9 +39,11 @@ index c4cafc2..ef66191 100644
  
              // Hook into events
              helper.Events.GameLoop.DayStarted += OnDayStarted;
++            helper.Events.GameLoop.SaveLoaded += (_, _) => Production.LoadId = Guid.NewGuid().ToString("N");
 +            helper.Events.GameLoop.ReturnedToTitle += (_, _) =>
 +            {
 +                ExperimentFarm.RequestedSave = null;
++                Production.LoadId = "";
 +                RestoreFocusSetting();
 +            };
 +            helper.Events.GameLoop.Saving += (_, _) => RestoreFocusSetting();
@@ -52,7 +54,7 @@ index c4cafc2..ef66191 100644
              helper.Events.Input.ButtonPressed += this.OnButtonPressed;
              helper.ConsoleCommands.Add("give_tool_1", "give the player a tool", giveTool);
              helper.ConsoleCommands.Add("tp_1", "teleport the player", tpPlayer);
-@@ -127,7 +134,7 @@ namespace observeSpaceTest
+@@ -127,7 +136,7 @@ namespace observeSpaceTest
              helper.ConsoleCommands.Add("energy_1", "choose in a dialogue", energy);
  
  
@@ -61,7 +63,7 @@ index c4cafc2..ef66191 100644
          }
  
          private void energy(string command, string[] args)
-@@ -209,17 +216,7 @@ namespace observeSpaceTest
+@@ -209,17 +218,7 @@ namespace observeSpaceTest
                      Monitor.Log($"Received: {data}", LogLevel.Debug);
                      LogToFile($"Received: {data}");
  
@@ -80,7 +82,7 @@ index c4cafc2..ef66191 100644
                      object? returnValue = await HandleMessage(data);
                      if (returnValue is Byte[] returnedBytes)
                      {
-@@ -319,23 +316,64 @@ namespace observeSpaceTest
+@@ -319,23 +318,64 @@ namespace observeSpaceTest
              LogToFile($"Doing something on the main thread... message：{message}");
              object? res = null;
              var parts = message.Split('%');
@@ -97,7 +99,7 @@ index c4cafc2..ef66191 100644
              {
 -                args = parts.Skip(1).ToArray();
 +                if (Context.IsWorldReady || Context.IsMultiplayer || Game1.activeClickableMenu is not TitleMenu
-+                    || parts.Length != 2 || parts[1] is not (ExperimentFarm.Original or ExperimentFarm.Mixed))
++                    || parts.Length != 2 || parts[1] is not (ExperimentFarm.Original or ExperimentFarm.Mixed or Production.Save))
 +                    return "blocked";
              }
 -            var method = typeof(ActionsAPI).GetMethod(methodName);
@@ -157,7 +159,7 @@ index c4cafc2..ef66191 100644
              if (method != null)
              {
                  try
-@@ -364,6 +402,7 @@ namespace observeSpaceTest
+@@ -364,6 +404,7 @@ namespace observeSpaceTest
                  {
                      Monitor.Log($"Error invoking method '{methodName}': {ex.Message}", LogLevel.Error);
                      LogToFile($"Error invoking method '{methodName}': {ex.Message}");
@@ -165,7 +167,7 @@ index c4cafc2..ef66191 100644
  
                  }
              }
-@@ -393,6 +432,7 @@ namespace observeSpaceTest
+@@ -393,6 +434,7 @@ namespace observeSpaceTest
              
          }
  
@@ -173,7 +175,7 @@ index c4cafc2..ef66191 100644
          private void getMousePos(string command, string[] args)
          {
              TestUtils.print_mouse_pos(this);
-@@ -418,6 +458,7 @@ namespace observeSpaceTest
+@@ -418,6 +460,7 @@ namespace observeSpaceTest
              }
          }
  
@@ -181,7 +183,7 @@ index c4cafc2..ef66191 100644
          private void LogToFile(string message)
          {
              try
-@@ -431,6 +472,7 @@ namespace observeSpaceTest
+@@ -431,6 +474,7 @@ namespace observeSpaceTest
              }
          }
  
@@ -189,7 +191,7 @@ index c4cafc2..ef66191 100644
          private void answerDialogue(string command, string[] args)
          {
              if (args.Length < 2)
-@@ -709,9 +751,12 @@ namespace observeSpaceTest
+@@ -709,9 +753,12 @@ namespace observeSpaceTest
  
          }
  
@@ -202,7 +204,7 @@ index c4cafc2..ef66191 100644
          }
  
          private void StartAutoPathing(Vector2 targetTile)
-@@ -739,15 +784,29 @@ namespace observeSpaceTest
+@@ -739,15 +786,29 @@ namespace observeSpaceTest
              }
          }
  
@@ -239,7 +241,7 @@ index c4cafc2..ef66191 100644
          }
  
          private void OnMenuChanged(object? sender, MenuChangedEventArgs e)
-@@ -935,4 +994,4 @@ namespace observeSpaceTest
+@@ -935,4 +996,4 @@ namespace observeSpaceTest
              };
          }
      }
@@ -365,13 +367,17 @@ index f1d6de6..39e6115 100644
              public int? Quantity { get; set; }
          }
 
-@@ -1946,6 +1957,15 @@ namespace ActionSpace.actions
+@@ -1946,6 +1957,19 @@ namespace ActionSpace.actions
  
          public class GameData
          {
 +            public bool WorldReady => true;
 +            public bool WateringV2 => true;
 +            public bool HarvestV4 => true;
++            public bool ProductionV5 => Production.Active;
++            public string LoadId => ProductionV5 ? Production.LoadId : "";
++            public bool DropsPending => ProductionV5 && Game1.currentLocation.debris.Any();
++            public object[] LandTiles => ProductionV5 ? Production.Tiles().ToArray() : Array.Empty<object>();
 +            public int MaxItems { get; set; }
 +            public int WaterLeft { get; set; }
 +            public string SaveId { get; set; }
@@ -381,7 +387,7 @@ index f1d6de6..39e6115 100644
              public PlayerData Player { get; set; }
              public List<NPCData> NPCs { get; set; }
              public GameStateData GameState { get; set; }
-@@ -2078,7 +2098,8 @@ namespace ActionSpace.actions
+@@ -2078,7 +2102,8 @@ namespace ActionSpace.actions
              Console.WriteLine("time_point_5: " + DateTime.Now.ToString("HH:mm:ss.fff"));
              var currentMenuData = GetCurrentMenuData();
              Console.WriteLine("time_point_6: " + DateTime.Now.ToString("HH:mm:ss.fff"));
@@ -391,7 +397,7 @@ index f1d6de6..39e6115 100644
              Console.WriteLine("time_point_7: " + DateTime.Now.ToString("HH:mm:ss.fff"));
              var surroundingsData = GetSurroundings(size);
              Console.WriteLine("time_point_8: " + DateTime.Now.ToString("HH:mm:ss.fff"));
-@@ -2140,15 +2161,26 @@ namespace ActionSpace.actions
+@@ -2140,15 +2165,26 @@ namespace ActionSpace.actions
              List<CropInfo> cropCoordinates = new List<CropInfo>();
              foreach (TerrainFeature terrainFeature in Game1.currentLocation.terrainFeatures.Values)
              {
@@ -421,7 +427,7 @@ index f1d6de6..39e6115 100644
                          isDead = crop.dead.Value,
                          forage_crop = crop.forageCrop.Value,
                          current_phase = crop.currentPhase.Value,
-@@ -2239,6 +2271,13 @@ namespace ActionSpace.actions
+@@ -2239,6 +2275,13 @@ namespace ActionSpace.actions
              Console.WriteLine("time_point_11: " + DateTime.Now.ToString("HH:mm:ss.fff"));
              var res = new GameData()
              {
@@ -435,7 +441,7 @@ index f1d6de6..39e6115 100644
                  Player = playerData,
                  NPCs = npcData,
                  // Locations = allLocationsData,
-@@ -2246,7 +2285,7 @@ namespace ActionSpace.actions
+@@ -2246,7 +2289,7 @@ namespace ActionSpace.actions
                  Farm = farmData,
                  // Progression = progressionData,
                  CurrentMenuData = currentMenuData ?? new CurrentMenuData { type = "No Menu" },
@@ -444,7 +450,7 @@ index f1d6de6..39e6115 100644
                  // Doors = doorCoordinates,
                  Buildings = buildingsData,
                  Crops = cropCoordinates,
-@@ -2275,6 +2314,12 @@ namespace ActionSpace.actions
+@@ -2275,6 +2318,12 @@ namespace ActionSpace.actions
              public Vector2? position  { get; set; }
              public bool isWatered { get; set; }
              public bool isDead { get; set; }
@@ -457,7 +463,7 @@ index f1d6de6..39e6115 100644
              public bool forage_crop { get; set; }
              public int current_phase { get; set; }
          }
-@@ -2352,7 +2397,9 @@ namespace ActionSpace.actions
+@@ -2352,7 +2401,9 @@ namespace ActionSpace.actions
                  FacingDirection = Game1.player.facingDirection.Value,
                  Inventory = Game1.player.Items.Select(item => new InventoryItem {
                      Name = item?.Name,
@@ -468,7 +474,7 @@ index f1d6de6..39e6115 100644
                  }).ToList(),
                  CurrentInventory = new CurrentInventoryData
                  {
-@@ -2903,14 +2950,6 @@ namespace ActionSpace.actions
+@@ -2903,14 +2954,6 @@ namespace ActionSpace.actions
              return tileInfoList;
          }
 
@@ -483,7 +489,7 @@ index f1d6de6..39e6115 100644
          public class ChestItem
          {
              public string? Name { get; set; }
-@@ -3035,46 +3074,43 @@ namespace ActionSpace.actions
+@@ -3035,46 +3078,43 @@ namespace ActionSpace.actions
              }
          }
 
@@ -627,7 +633,7 @@ new file mode 100644
 index 0000000..9af22d2
 --- /dev/null
 +++ b/StardojoMod/actions/ExperimentFarm.cs
-@@ -0,0 +1,103 @@
+@@ -0,0 +1,104 @@
 +using Microsoft.Xna.Framework;
 +using StardewModdingAPI;
 +using StardewValley;
@@ -651,6 +657,7 @@ index 0000000..9af22d2
 +        {
 +            (396780002, "Agent Farming") => Original,
 +            (496780004, "Agent V4") => Mixed,
++            (596780005, "Agent V5") => Production.Save,
 +            _ => null
 +        };
 +        return slot != null && (RequestedSave == null || RequestedSave == slot);
