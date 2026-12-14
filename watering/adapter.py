@@ -1,0 +1,94 @@
+"""StarDojo 本机 TCP 客户端。每个动作只发送一次，动作结果由调用者回读。"""
+
+import json
+import socket
+import time
+
+
+class AdapterError(Exception):
+    """无法与插件通信，或响应不符合协议。"""
+
+
+class RequestTimeout(AdapterError):
+    """请求超时。插件仍可能已经执行了该动作。"""
+
+
+_EOF = b"<EOF>"
+_MAX_FRAME = 64 * 1024 * 1024  # 包括 Base64 RGBA 截图和结束标记
+
+
+def _check_int(name: str, value: int, minimum: int, maximum: int) -> None:
+    if type(value) is not int or not minimum <= value <= maximum:
+        raise ValueError(f"{name} 必须是 {minimum} 到 {maximum} 之间的整数")
+
+
+def _remaining(deadline: float) -> float:
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise TimeoutError
+    return remaining
+
+
+class StarDojoAdapter:
+    def __init__(self, port: int = 10783):
+        _check_int("端口", port, 1, 65535)
+        self.port = port
+
+    def _request(self, command: str, timeout: float = 5.0) -> bytearray:
+        deadline = time.monotonic() + timeout
+        operation = command.partition("%")[0]
+        frame = bytearray()
+        try:
+            with socket.create_connection(("127.0.0.1", self.port), timeout=timeout) as conn:
+                conn.settimeout(_remaining(deadline))
+                conn.sendall(command.encode("ascii"))
+                while len(frame) < _MAX_FRAME:
+                    conn.settimeout(_remaining(deadline))
+                    chunk = conn.recv(min(65536, _MAX_FRAME - len(frame)))
+                    if not chunk:
+                        raise AdapterError(f"{operation} 连接提前关闭，未收到完整 <EOF>")
+                    frame.extend(chunk)
+                    if frame.endswith(_EOF):
+                        del frame[-len(_EOF):]
+                        if frame == b"blocked":
+                            raise AdapterError(f"插件拒绝 {operation}，请检查读档过渡、菜单、站位或水壶。")
+                        return frame
+                raise AdapterError(f"{operation} 响应超过大小限制")
+        except TimeoutError as exc:
+            raise RequestTimeout(f"{operation} 请求超时，执行结果待核实") from exc
+        except OSError as exc:
+            raise AdapterError(f"与 127.0.0.1:{self.port} 通信失败 ({operation})：{exc}") from exc
+
+    def observe(self) -> dict:
+        raw = self._request("observe_v2%3", timeout=15.0)
+        try:
+            observation = json.loads(raw)
+        except (ValueError, RecursionError) as exc:
+            raise AdapterError("observe_v2 未返回有效 JSON") from exc
+        if not isinstance(observation, dict):
+            raise AdapterError("observe_v2 未返回 JSON 对象")
+        return observation
+
+    def move(self, x: int, y: int) -> bool:
+        """按绝对格坐标寻路。True 仍需对照实际位置确认。"""
+        _check_int("X 坐标", x, 0, 2**31 - 1)
+        _check_int("Y 坐标", y, 0, 2**31 - 1)
+        result = self._request(f"move%{x}%{y}", timeout=30.0).lower()
+        if result not in (b"true", b"false"):
+            raise AdapterError("move 未返回布尔值")
+        return result == b"true"
+
+    def _ack(self, command: str) -> None:
+        if self._request(command) != b"Message received":
+            raise AdapterError(f"{command.partition('%')[0]} 回执异常")
+
+    def choose_item(self, index: int) -> None:
+        _check_int("背包下标", index, 0, 35)
+        self._ack(f"choose_item%{index}")
+
+    def turn(self, direction: int) -> None:
+        _check_int("朝向", direction, 0, 3)
+        self._ack(f"turn%{direction}")
+
+    def use(self) -> None:
+        self._ack("use")

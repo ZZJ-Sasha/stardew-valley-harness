@@ -1,0 +1,397 @@
+diff --git a/StardojoMod/ModEntry.cs b/StardojoMod/ModEntry.cs
+index c4cafc2..c078d0f 100644
+--- a/StardojoMod/ModEntry.cs
++++ b/StardojoMod/ModEntry.cs
+@@ -13,7 +13,9 @@ using StardewValley.Tools;
+ using StardewValley.Pathfinding;
+ using StardewValley.TerrainFeatures;
+ using xTile.Dimensions;
++#if STARDOJO_TEST_UTILS
+ using testUtils;
++#endif
+ using ActionSpace.actions;
+ using StardewValley.Menus;
+ using HarmonyLib;
+@@ -47,7 +49,6 @@ namespace observeSpaceTest
+ 
+         public override void Entry(IModHelper helper)
+         {
+-            Game1.options.pauseWhenOutOfFocus = false;
+             outputFilePath = Path.Combine(helper.DirectoryPath, "game_data.json");
+             Monitor.Log($"mmapFilePath: {mmapFilePath}", LogLevel.Info);
+ 
+@@ -56,8 +57,7 @@ namespace observeSpaceTest
+             Global.mainMod = this;
+             _helper = helper;
+ 
+-            var harmony = new Harmony("com.xspadex.actionspace");
+-            harmony.PatchAll();
++            // Skip debug-only menu patches in the single-task build.
+ 
+             drawMethod = helper.Reflection.GetMethod(Game1.game1, "Draw", false);
+ 
+@@ -85,13 +85,16 @@ namespace observeSpaceTest
+ 
+             Task.Run(() => StartServer(port));
+ 
+-            InitMemoryMappedFile();
++            // This build uses observe_v2 over TCP only, without a shared memory file.
+ 
+             // Hook into events
+             helper.Events.GameLoop.DayStarted += OnDayStarted;
++            helper.Events.GameLoop.ReturnedToTitle += (_, _) => RestoreFocusSetting();
++            helper.Events.GameLoop.Saving += (_, _) => RestoreFocusSetting();
+             //helper.Events.Player.Warped += OnPlayerWarped;
+             helper.Events.GameLoop.UpdateTicked += OnUpdateTicked;
+             helper.Events.Display.MenuChanged += OnMenuChanged;
++#if STARDOJO_TEST_UTILS
+             helper.Events.Input.ButtonPressed += this.OnButtonPressed;
+             helper.ConsoleCommands.Add("give_tool_1", "give the player a tool", giveTool);
+             helper.ConsoleCommands.Add("tp_1", "teleport the player", tpPlayer);
+@@ -127,6 +130,7 @@ namespace observeSpaceTest
+             helper.ConsoleCommands.Add("energy_1", "choose in a dialogue", energy);
+ 
+ 
++#endif
+             Actions.initPixelData();
+         }
+ 
+@@ -209,17 +213,7 @@ namespace observeSpaceTest
+                     Monitor.Log($"Received: {data}", LogLevel.Debug);
+                     LogToFile($"Received: {data}");
+ 
+-                    var usingTool = Game1.player.UsingTool;
+-                    var isEating = Game1.player.isEating;
+-                    var paused = Game1.paused;
+-                    var animating = Game1.player.FarmerSprite.IsPlayingBasicAnimation(Game1.player.facingDirection.Value, true) ||
+-                        Game1.player.FarmerSprite.IsPlayingBasicAnimation(Game1.player.facingDirection.Value, false);
+-                    var usingWeapon = Game1.player.FarmerSprite.isUsingWeapon();
+-                    var toolAnimation = Game1.player.FarmerSprite.isOnToolAnimation();
+-                    var passingOut = Game1.player.FarmerSprite.isPassingOut();
+-                    var activeClickableMenu = Game1.activeClickableMenu;
+-                    Monitor.Log($"waiting resaon before executing: usingTool '{usingTool}'; isEating {isEating}; paused {paused}; animating {animating}; usingWeapon {usingWeapon}; toolAnimation {toolAnimation}; passingOut {passingOut}; activeClickableMenu {activeClickableMenu} ", LogLevel.Debug);
+-                    LogToFile($"waiting resaon before executing: usingTool '{usingTool}'; isEating {isEating}; paused {paused}; animating {animating}; usingWeapon {usingWeapon}; toolAnimation {toolAnimation}; passingOut {passingOut}; activeClickableMenu {activeClickableMenu} ");
++                    // Read world state only on the main thread, after the save is loaded.
+                     object? returnValue = await HandleMessage(data);
+                     if (returnValue is Byte[] returnedBytes)
+                     {
+@@ -319,23 +313,46 @@ namespace observeSpaceTest
+             LogToFile($"Doing something on the main thread... message：{message}");
+             object? res = null;
+             var parts = message.Split('%');
+-            // TODO CheckValid
+-            string methodName = parts[0]; 
+-            string[]? args = null;
+-            if (parts.Length > 1)
++            string methodName = parts[0];
++            if (methodName is not ("observe_v2" or "move" or "choose_item" or "turn" or "use" or "exit_title" or "load_game_record"))
++                return "blocked";
++
++            if (methodName == "load_game_record")
+             {
+-                args = parts.Skip(1).ToArray();
++                if (message != "load_game_record%StarDojo_396780002" || Context.IsWorldReady || Game1.activeClickableMenu is not TitleMenu)
++                    return "blocked";
+             }
+-            var method = typeof(ActionsAPI).GetMethod(methodName);
+-            if (method == null)
++            else if (methodName == "observe_v2")
+             {
+-                method = typeof(InitTaskAPI).GetMethod(methodName);
++                if (message != "observe_v2%3")
++                    return "blocked";
++            }
++            else
++            {
++                // Check again on the game thread. Do not queue actions behind a menu or transition.
++                if (!Context.IsWorldReady || Context.IsMultiplayer || Game1.uniqueIDForThisGame != 396780002
++                    || Game1.player.Name != "Agent Farming" || Game1.currentLocation?.Name != "Farm"
++                    || Game1.activeClickableMenu != null || Game1.eventUp || Game1.dialogueUp || Game1.paused
++                    || Game1.fadeToBlack || Game1.player.UsingTool || !Game1.player.canMove)
++                    return "blocked";
++                if (methodName == "use")
++                {
++                    var target = new Vector2(64, 18);
++                    if (Game1.player.CurrentTool is not WateringCan can || can.WaterLeft <= 0
++                        || Game1.player.TilePoint.ToVector2() + Utility.DirectionsTileVectors[Game1.player.FacingDirection] != target
++                        || !Game1.currentLocation.terrainFeatures.TryGetValue(target, out var tile)
++                        || tile is not HoeDirt soil || soil.isWatered() || soil.crop == null
++                        || soil.crop.dead.Value || soil.crop.netSeedIndex.Value != "472")
++                        return "blocked";
++                }
+             }
+-            LogToFile($"waiting for ready, method name：{methodName}");
+-
+-            await waitForReady(methodName);
+-            LogToFile($"method is ready, method name：{methodName}");
+ 
++            if (methodName is "move" or "use")
++                AllowBackgroundTicks(methodName == "move" ? 5000 : 3000);
++            if (methodName == "exit_title")
++                RestoreFocusSetting();
++            string[]? args = parts.Length > 1 ? parts.Skip(1).ToArray() : null;
++            var method = typeof(ActionsAPI).GetMethod(methodName);
+             if (method != null)
+             {
+                 try
+@@ -364,6 +381,7 @@ namespace observeSpaceTest
+                 {
+                     Monitor.Log($"Error invoking method '{methodName}': {ex.Message}", LogLevel.Error);
+                     LogToFile($"Error invoking method '{methodName}': {ex.Message}");
++                    return "blocked";
+ 
+                 }
+             }
+@@ -393,6 +411,7 @@ namespace observeSpaceTest
+             
+         }
+ 
++#if STARDOJO_TEST_UTILS
+         private void getMousePos(string command, string[] args)
+         {
+             TestUtils.print_mouse_pos(this);
+@@ -418,6 +437,7 @@ namespace observeSpaceTest
+             }
+         }
+ 
++#endif
+         private void LogToFile(string message)
+         {
+             try
+@@ -431,6 +451,7 @@ namespace observeSpaceTest
+             }
+         }
+ 
++#if STARDOJO_TEST_UTILS
+         private void answerDialogue(string command, string[] args)
+         {
+             if (args.Length < 2)
+@@ -709,9 +730,12 @@ namespace observeSpaceTest
+ 
+         }
+ 
++#endif
+         private void OnDayStarted(object? sender, DayStartedEventArgs e)
+         {
+             Actions.recordDayStart();
++            if (Game1.uniqueIDForThisGame == 396780002 && !Context.IsMultiplayer && Game1.player.Name == "Agent Farming")
++                AllowBackgroundTicks(5000);
+         }
+ 
+         private void StartAutoPathing(Vector2 targetTile)
+@@ -739,15 +763,31 @@ namespace observeSpaceTest
+             }
+         }
+ 
++        private Options? resumeOptions;
++        private long restoreAt;
++        private void AllowBackgroundTicks(int durationMs)
++        {
++            // SaveGame.Load replaces Game1.options. Keep the load transition and
++            // actions running while the terminal is in focus. Restore on idle.
++            if (Game1.options.pauseWhenOutOfFocus)
++                resumeOptions = Game1.options;
++            Game1.options.pauseWhenOutOfFocus = false;
++            restoreAt = Environment.TickCount64 + durationMs;
++        }
++
++        private void RestoreFocusSetting()
++        {
++            if (resumeOptions != null)
++                resumeOptions.pauseWhenOutOfFocus = true;
++            resumeOptions = null;
++        }
++
+         private void OnUpdateTicked(object? sender, UpdateTickedEventArgs e)
+         {
+-            Actions.updatePixelData(this);
+-            if (Game1.activeClickableMenu is ShippingMenu shippingMenu)
+-            {
+-                this.Monitor.Log("Shipping menu is on");
+-                shippingMenu.exitThisMenu();
+-                this.Monitor.Log("Shipping menu exited");
+-            }
++            if (resumeOptions != null && Environment.TickCount64 >= restoreAt)
++                RestoreFocusSetting();
++            if (Context.IsWorldReady && Game1.uniqueIDForThisGame == 396780002 && !Context.IsMultiplayer)
++                Actions.updatePixelData(this);
+         }
+ 
+         private void OnMenuChanged(object? sender, MenuChangedEventArgs e)
+@@ -935,4 +975,4 @@ namespace observeSpaceTest
+             };
+         }
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/StardojoMod/StardojoMod.csproj b/StardojoMod/StardojoMod.csproj
+index d47d4ba..8c85bb9 100644
+--- a/StardojoMod/StardojoMod.csproj
++++ b/StardojoMod/StardojoMod.csproj
+@@ -1,6 +1,9 @@
+ <Project Sdk="Microsoft.NET.Sdk">
+   <PropertyGroup>
+     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
++    <EnableModDeploy>false</EnableModDeploy>
++    <EnableModZip>false</EnableModZip>
++    <EnableHarmony>true</EnableHarmony>
+   </PropertyGroup>
+   <PropertyGroup>
+     <TargetFramework>net6.0</TargetFramework>
+@@ -30,31 +33,15 @@
+     <Nullable>enable</Nullable>
+   </PropertyGroup>
+   <ItemGroup>
+-    <PackageReference Include="MessagePack" Version="3.1.3" />
+     <PackageReference Include="Pathoschild.Stardew.ModBuildConfig" Version="4.3.0" />
+     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+-    <PackageReference Include="Lib.Harmony" Version="2.3.3" />
+-    <PackageReference Include="MessagePack" Version="3.1.3" />
+     <PackageReference Include="PeterO.Cbor" Version="4.5.5" />
+   </ItemGroup>
+ 
+-  <ItemGroup>
+-    <Reference Include="Stardew Valley">
+-      <HintPath>..\..\..\Library\Application Support\Steam\steamapps\common\Stardew Valley\Contents\MacOS\Stardew Valley.dll</HintPath>
+-    </Reference>
+-    <Reference Include="StardewModdingAPI">
+-      <HintPath>..\..\..\Library\Application Support\Steam\steamapps\common\Stardew Valley\Contents\MacOS\StardewModdingAPI.dll</HintPath>
+-    </Reference>
+-  </ItemGroup>
+   <ItemGroup>
+     <None Remove="patches\" />
+     <None Remove="common\" />
+   </ItemGroup>
+-  <ItemGroup>
+-    <None Update="$(UserProfile)\.nuget\packages\messagepack\2.3.85\lib\netstandard2.0\MessagePack.dll">
+-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+-    </None>
+-  </ItemGroup>
+   <ItemGroup>
+     <Folder Include="patches\" />
+     <Folder Include="common\" />
+diff --git a/StardojoMod/actions/Actions.cs b/StardojoMod/actions/Actions.cs
+index f1d6de6..cfc3ebf 100644
+--- a/StardojoMod/actions/Actions.cs
++++ b/StardojoMod/actions/Actions.cs
+@@ -41,7 +41,6 @@ using StardewValley.GameData.Buildings;
+ using System.Security.Cryptography.X509Certificates;
+ using StardewValley.Enchantments;
+ using StardewModdingAPI.Events;
+-using MessagePack;
+ using System.Text;
+ using System.Threading.Tasks;
+ using PeterO.Cbor;
+@@ -1157,6 +1156,7 @@ namespace ActionSpace.actions
+             
+         }
+ 
++#if STARDOJO_TEST_UTILS
+         public static void buy_from_shop(int index, int count, Mod mod)
+         {
+             count = count < 0 ? 1 : count;
+@@ -1240,6 +1240,10 @@ namespace ActionSpace.actions
+            
+         }
+ 
++#else
++        public static void buy_from_shop(int index, int count, Mod mod)
++            => throw new NotSupportedException("TestUtils was not published upstream.");
++#endif
+         public static void sell_to_shop(Mod mod)
+         {
+ 
+@@ -1593,6 +1597,7 @@ namespace ActionSpace.actions
+             answer_question("upgrade_Yes", new string[] { "upgrade" });
+         }
+ 
++#if STARDOJO_TEST_UTILS
+         public static void talk(Mod mod)
+         {
+             Farmer player = Game1.player;
+@@ -1609,6 +1614,10 @@ namespace ActionSpace.actions
+             }
+         }
+ 
++#else
++        public static void talk(Mod mod)
++            => throw new NotSupportedException("TestUtils was not published upstream.");
++#endif
+         [Obsolete("Aborted,  use_item(int posX, int posY, Mod mod, int power = 0) instead")]
+         public static void use_tool(int posX, int posY, Mod mod, int power = 0)
+         {
+@@ -1946,6 +1955,11 @@ namespace ActionSpace.actions
+ 
+         public class GameData
+         {
++            public bool WorldReady => true;
++            public string SaveId { get; set; }
++            public bool MenuOpen { get; set; }
++            public bool PlayerBusy { get; set; }
++            public bool Multiplayer { get; set; }
+             public PlayerData Player { get; set; }
+             public List<NPCData> NPCs { get; set; }
+             public GameStateData GameState { get; set; }
+@@ -2239,6 +2253,10 @@ namespace ActionSpace.actions
+             Console.WriteLine("time_point_11: " + DateTime.Now.ToString("HH:mm:ss.fff"));
+             var res = new GameData()
+             {
++                SaveId = Game1.uniqueIDForThisGame.ToString(),
++                MenuOpen = Game1.activeClickableMenu != null || Game1.dialogueUp || Game1.eventUp,
++                PlayerBusy = !Game1.player.canMove || Game1.player.UsingTool || Game1.paused || Game1.fadeToBlack,
++                Multiplayer = StardewModdingAPI.Context.IsMultiplayer,
+                 Player = playerData,
+                 NPCs = npcData,
+                 // Locations = allLocationsData,
+diff --git a/StardojoMod/actions/ActionsAPI.cs b/StardojoMod/actions/ActionsAPI.cs
+index bfc3478..a2da6e4 100644
+--- a/StardojoMod/actions/ActionsAPI.cs
++++ b/StardojoMod/actions/ActionsAPI.cs
+@@ -251,6 +251,10 @@ namespace ActionSpace.actions
+ 
+         public static string observe_v2(string sizeS, Mod mod)
+         {
++            if (!StardewModdingAPI.Context.IsWorldReady)
++                return "{\"WorldReady\":false}";
++            if (Game1.uniqueIDForThisGame != 396780002 || Game1.player.Name != "Agent Farming" || StardewModdingAPI.Context.IsMultiplayer)
++                return "{\"WorldReady\":true,\"SaveId\":\"blocked\"}";
+             var size = int.Parse(sizeS);
+             var data = Actions.ExportGameData_v2(size, mod);
+             mod.Monitor.Log("data received");
+@@ -300,6 +304,7 @@ namespace ActionSpace.actions
+             return true;
+         }
+ 
++#if STARDOJO_TEST_UTILS
+         public async static Task<bool> enter_load_menu(Mod mod)
+         {
+             var taskCompletionSource = new TaskCompletionSource<bool>();
+@@ -309,6 +314,7 @@ namespace ActionSpace.actions
+             return true;
+         }
+ 
++#endif
+         public async static Task<bool> load_game_record(string record_name, Mod mod)
+         {
+             mod.Monitor.Log($"Try loading game: {record_name}");
+@@ -332,6 +338,7 @@ namespace ActionSpace.actions
+         }
+ 
+ 
++#if STARDOJO_TEST_UTILS
+         public async static Task<bool> load_game(string which, Mod mod)
+         {
+             var taskCompletionSource = new TaskCompletionSource<bool>();
+@@ -353,9 +360,10 @@ namespace ActionSpace.actions
+             return true;
+         }
+ 
++#endif
+         public static void exit_title(Mod mod)
+         {
+-            testUtils.TestUtils.exitGameToTitle();
++            Game1.ExitToTitle();
+         }
+ 
+         public static void open_map(Mod mod)
