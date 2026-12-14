@@ -82,7 +82,7 @@ index c4cafc2..ef66191 100644
                      object? returnValue = await HandleMessage(data);
                      if (returnValue is Byte[] returnedBytes)
                      {
-@@ -319,23 +318,64 @@ namespace observeSpaceTest
+@@ -319,23 +318,79 @@ namespace observeSpaceTest
              LogToFile($"Doing something on the main thread... message：{message}");
              object? res = null;
              var parts = message.Split('%');
@@ -92,7 +92,7 @@ index c4cafc2..ef66191 100644
 -            if (parts.Length > 1)
 +            string methodName = parts[0];
 +            if (methodName is not ("observe_v2" or "move" or "choose_item" or "turn" or "use" or "water_crop"
-+                or "harvest_crop" or "harvest_with_scythe" or "exit_title" or "load_game_record"))
++                or "clear_tile" or "harvest_crop" or "harvest_with_scythe" or "exit_title" or "load_game_record"))
 +                return "blocked";
 +
 +            if (methodName == "load_game_record")
@@ -117,6 +117,21 @@ index c4cafc2..ef66191 100644
 +                    || Game1.activeClickableMenu != null || Game1.eventUp || Game1.dialogueUp || Game1.paused
 +                    || Game1.fadeToBlack || Game1.player.UsingTool || !Game1.player.canMove)
 +                    return "blocked";
++                if (methodName == "clear_tile")
++                {
++                    try
++                    {
++                        if (!Production.TryPerform(parts))
++                            return "blocked";
++                        AllowBackgroundTicks(7000);
++                        return "Message received";
++                    }
++                    catch (Exception ex)
++                    {
++                        Monitor.Log($"生产操作失败：{ex.Message}", LogLevel.Error);
++                        return "blocked";
++                    }
++                }
 +                if (methodName is "use" or "water_crop" or "harvest_crop" or "harvest_with_scythe")
 +                {
 +                    var soil = ExperimentFarm.Target(parts, out var tile);
@@ -159,7 +174,7 @@ index c4cafc2..ef66191 100644
              if (method != null)
              {
                  try
-@@ -364,6 +404,7 @@ namespace observeSpaceTest
+@@ -364,6 +419,7 @@ namespace observeSpaceTest
                  {
                      Monitor.Log($"Error invoking method '{methodName}': {ex.Message}", LogLevel.Error);
                      LogToFile($"Error invoking method '{methodName}': {ex.Message}");
@@ -167,7 +182,7 @@ index c4cafc2..ef66191 100644
  
                  }
              }
-@@ -393,6 +434,7 @@ namespace observeSpaceTest
+@@ -393,6 +449,7 @@ namespace observeSpaceTest
              
          }
  
@@ -175,7 +190,7 @@ index c4cafc2..ef66191 100644
          private void getMousePos(string command, string[] args)
          {
              TestUtils.print_mouse_pos(this);
-@@ -418,6 +460,7 @@ namespace observeSpaceTest
+@@ -418,6 +475,7 @@ namespace observeSpaceTest
              }
          }
  
@@ -183,7 +198,7 @@ index c4cafc2..ef66191 100644
          private void LogToFile(string message)
          {
              try
-@@ -431,6 +474,7 @@ namespace observeSpaceTest
+@@ -431,6 +489,7 @@ namespace observeSpaceTest
              }
          }
  
@@ -191,7 +206,7 @@ index c4cafc2..ef66191 100644
          private void answerDialogue(string command, string[] args)
          {
              if (args.Length < 2)
-@@ -709,9 +753,12 @@ namespace observeSpaceTest
+@@ -709,9 +768,12 @@ namespace observeSpaceTest
  
          }
  
@@ -204,7 +219,7 @@ index c4cafc2..ef66191 100644
          }
  
          private void StartAutoPathing(Vector2 targetTile)
-@@ -739,15 +786,29 @@ namespace observeSpaceTest
+@@ -739,15 +801,29 @@ namespace observeSpaceTest
              }
          }
  
@@ -241,7 +256,7 @@ index c4cafc2..ef66191 100644
          }
  
          private void OnMenuChanged(object? sender, MenuChangedEventArgs e)
-@@ -935,4 +996,4 @@ namespace observeSpaceTest
+@@ -935,4 +1011,4 @@ namespace observeSpaceTest
              };
          }
      }

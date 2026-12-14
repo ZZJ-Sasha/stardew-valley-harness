@@ -4,6 +4,8 @@ import json
 import socket
 import time
 
+from .evaluator import OBSTACLES
+
 
 class AdapterError(Exception):
     """无法与插件通信，或响应不符合协议。"""
@@ -20,6 +22,11 @@ _MAX_FRAME = 64 * 1024 * 1024  # 包括 Base64 RGBA 截图和结束标记
 def _check_int(name: str, value: int, minimum: int, maximum: int) -> None:
     if type(value) is not int or not minimum <= value <= maximum:
         raise ValueError(f"{name} 必须是 {minimum} 到 {maximum} 之间的整数")
+
+
+def _check_tile(x: int, y: int) -> None:
+    _check_int("地块 Y", y, 18, 19)
+    _check_int("地块 X", x, 59, 67 if y == 18 else 65)
 
 
 def _remaining(deadline: float) -> float:
@@ -51,7 +58,7 @@ class StarDojoAdapter:
                     if frame.endswith(_EOF):
                         del frame[-len(_EOF):]
                         if frame == b"blocked":
-                            raise AdapterError(f"插件拒绝 {operation}，请检查读档过渡、菜单、站位或水壶。")
+                            raise AdapterError(f"插件拒绝 {operation}，请检查读档、菜单、站位、目标和工具。")
                         return frame
                 raise AdapterError(f"{operation} 响应超过大小限制")
         except TimeoutError as exc:
@@ -93,6 +100,12 @@ class StarDojoAdapter:
     def use(self) -> None:
         self._ack("use")
 
+    def clear_tile(self, x: int, y: int, obstacle_id: str) -> None:
+        _check_tile(x, y)
+        if not isinstance(obstacle_id, str) or not any(obstacle_id in ids for ids in OBSTACLES.values()):
+            raise AdapterError("目标障碍物不属于实验样例。")
+        self._ack(f"clear_tile%{x}%{y}%{obstacle_id}")
+
     def water_crop(self, x: int, y: int, seed: str) -> None:
         self._crop_command("water_crop", x, y, seed)
 
@@ -106,8 +119,7 @@ class StarDojoAdapter:
         # 命令名由本地技能选择，地块、种子、采收方式在发包前先校验一次。
         allowed = {"water_crop": ("472", "477"), "harvest_crop": ("472",),
                    "harvest_with_scythe": ("477",)}
-        _check_int("作物 Y", y, 18, 19)
-        _check_int("作物 X", x, 59, 67 if y == 18 else 65)
+        _check_tile(x, y)
         if seed not in allowed.get(name, ()) or seed != ("477" if (x, y) == (59, 18) else "472"):
             raise AdapterError("目标作物与原始实验田不一致。")
         self._ack(f"{name}%{x}%{y}%{seed}")

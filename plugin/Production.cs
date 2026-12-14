@@ -12,6 +12,39 @@ internal static class Production
     internal static bool Active => Game1.uniqueIDForThisGame == 596780005 && Game1.player?.Name == "Agent V5";
     internal static string LoadId { get; set; } = "";
 
+    internal static bool TryPerform(string[] parts)
+    {
+        var player = Game1.player;
+        var map = Game1.currentLocation;
+        if (!Active || LoadId.Length == 0 || !ExperimentFarm.IsAllowed() || map.Name != "Farm"
+            || Game1.year != 1 || Game1.currentSeason != "spring" || Game1.dayOfMonth != 2
+            || Game1.timeOfDay is < 600 or >= 2400 || map.GetWeather().Weather != "Sun"
+            || parts.Length != 4 || parts[1].Length != 2 || parts[2].Length != 2
+            || !int.TryParse(parts[1], out var x) || !int.TryParse(parts[2], out var y)
+            || !ExperimentFarm.InPlot(x, y) || player.FacingDirection is < 0 or > 3
+            || player.TilePoint.ToVector2() + Utility.DirectionsTileVectors[player.FacingDirection] != new Vector2(x, y))
+            return false;
+
+        var t = Read(x, y);
+        var tool = player.CurrentTool;
+        if (parts[0] != "clear_tile" || t.obstacle_id != parts[3] || t.tilled || t.seed_id != null
+            || tool == null || player.Stamina < (t.obstacle == "weeds" ? 1 : 3)
+            || !map.Objects.TryGetValue(t.position, out var obj))
+            return false;
+        if (t.obstacle == "weeds" && tool.ItemId == "47" && tool.isScythe())
+        {
+            // 只把动作交给目标杂草处理，避免整片挥镰伤及相邻作物。
+            if (obj.performToolAction(tool))
+                map.removeObject(t.position, false);
+            return true;
+        }
+        if (tool.UpgradeLevel != 0 || !(t.obstacle == "twig" && tool is Axe
+                                      || t.obstacle == "stone" && tool is Pickaxe))
+            return false;
+        tool.DoFunction(map, x * 64 + 32, y * 64 + 32, 0, player);
+        return true;
+    }
+
     internal static IEnumerable<object> Tiles()
     {
         for (int y = 18; y <= 19; y++)

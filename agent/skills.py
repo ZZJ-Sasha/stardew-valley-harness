@@ -1,22 +1,19 @@
 """技能统一走条件检查、执行和独立回读验证。"""
 
-import time
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Protocol
 
-from watering.adapter import RequestTimeout, StarDojoAdapter
+from watering.adapter import StarDojoAdapter
 from watering.evaluator import Goal, Observation, PRODUCE, StopRun, WATERING_CAN, evaluate
 from watering.harness import Harness
-from watering.policy import Unreachable, decide_nearby, nearby_approaches
+from watering.policy import decide_nearby
 from watering.recorder import Recorder
+
+from .land_skills import AdjacentSkill, ClearSkill, TOOLS, Unavailable
 
 WATER = "water_crop"
 GRAB = "harvest_crop"
 SCYTHE = "harvest_with_scythe"
-
-
-class Unavailable(StopRun):
-    """动作尚未发出且确定缺少条件，允许处理下一个目标。"""
 
 
 class Skill(Protocol):
@@ -52,7 +49,7 @@ class WaterSkill:
         return {}
 
 
-class HarvestSkill:
+class HarvestSkill(AdjacentSkill):
     name = GRAB
     method = "grab"
 
@@ -68,81 +65,11 @@ class HarvestSkill:
             return "缺少镰刀"
         return None
 
-    def execute(self, harness: Harness, state: Observation, goal: Goal) -> Observation:
-        game, log = harness.adapter, harness.recorder
-        step = 0
-        current = harness.observe(step, "before_harvest")
-        if current != state:
-            raise StopRun("采收前游戏状态已变化。")
+    def slot(self, state, goal):
+        return state.scythe_slot() if self.method == "scythe" else None
 
-        def send(name: str, *args):
-            nonlocal step
-            step += 1
-            log.record("action", step=step, name=name, args=args)
-            try:
-                result = actions[name](*args)
-            except RequestTimeout:
-                log.record("timeout", step=step, name=name)
-                raise
-            log.record("ack", step=step, result=result)
-            return result
-
-        actions = {"move": game.move, "choose_item": game.choose_item, "turn": game.turn,
-                   GRAB: game.harvest_crop, SCYTHE: game.harvest_with_scythe}
-
-        def read_back() -> Observation:
-            observed = harness.observe(step, "harvest_position")
-            # 准备期间只有站位、朝向和选中槽位可以变化。
-            expected = replace(state, position=observed.position, facing=observed.facing,
-                               slot=observed.slot, item=observed.item)
-            if observed != expected:
-                raise StopRun("移动或切换工具时农场状态已变化。")
-            return observed
-
-        approaches = goal.approaches()
-        if current.position not in approaches:
-            for tile in nearby_approaches(goal, current.position):
-                moved = send("move", *tile)
-                current = read_back()
-                if current.position == tile:
-                    break
-                if moved or current.position != state.position:
-                    raise StopRun("未能核实采收站位。")
-            else:
-                raise Unreachable("四个相邻站位均不可达。")
-
-        stand = current.position
-        if self.method == "scythe":
-            index = current.scythe_slot()
-            if index is None:
-                raise Unavailable("缺少镰刀")
-            if current.slot != index:
-                send("choose_item", index)
-                current = read_back()
-            if current.slot != index or current.item != "Scythe":
-                raise StopRun("无法确认已选中镰刀。")
-        if current.facing != approaches[stand]:
-            send("turn", approaches[stand])
-            current = read_back()
-        fresh = read_back()
-        if fresh != current or fresh.position != stand or fresh.facing != approaches[stand]:
-            raise StopRun("采收前站位或朝向已变化。")
-        reason = self.can_execute(fresh, goal)
-        if reason:
-            raise Unavailable(reason)
-        send(self.name, *goal.tile, goal.seed)
-        # 采收只发一次。物品落地与入袋可能跨多帧，轮询期间禁止第二次采收。
-        deadline = time.monotonic() + 7
-        for _ in range(28):
-            time.sleep(.2)
-            after = harness.observe(step, "after_harvest")
-            if after.position != stand:
-                raise StopRun("采收后角色意外移动。")
-            if self.verify(state, after, goal) is not None:
-                return after
-            if time.monotonic() >= deadline:
-                break
-        raise StopRun("未同时确认地块清空和产物入袋，已停止，未重复采收。")
+    def command(self, state, goal):
+        return self.name, (*goal.tile, goal.seed)
 
     def verify(self, before: Observation, after: Observation, goal: Goal) -> dict[str, int] | None:
         # 目标消失和正确产物增长缺一不可。按品质和槽位之外的总量计数。
@@ -180,17 +107,19 @@ class SkillExecutor:
         self.harness = Harness(adapter, log, policy=decide_nearby, stop_on_timeout=True)
         self.skills: dict[str, Skill] = {
             WATER: WaterSkill(), GRAB: HarvestSkill(), SCYTHE: ScytheHarvestSkill(),
+            **{f"clear_{kind}": ClearSkill(kind) for kind in TOOLS},
         }
 
     def perform(self, name: str, goal: Goal, before: Observation) -> Outcome:
         skill = self.skills.get(name)
-        if skill is None or before.busy:
+        if skill is None or before.busy or before.drops_pending:
             raise StopRun("技能未注册或当前角色正忙。")
         reason = skill.can_execute(before, goal)
         if reason:
             raise Unavailable(reason)
         after = skill.execute(self.harness, before, goal)
-        if after.save_id != before.save_id or after.dead != before.dead or after.v4 != before.v4:
+        if (after.save_id != before.save_id or after.dead != before.dead or after.v4 != before.v4
+                or after.v5 != before.v5 or after.load_id != before.load_id or after.drops_pending):
             raise StopRun("执行期间存档、插件或其他地块发生变化。")
         delta = skill.verify(before, after, goal)
         if delta is None:
