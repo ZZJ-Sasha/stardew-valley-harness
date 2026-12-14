@@ -3,3 +3,6 @@ __pycache__/
 *.py[cod]
 .DS_Store
 runs/
+.env
+.env.*
+!.env.example
