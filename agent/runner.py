@@ -74,7 +74,7 @@ class AgentRunner:
                     raise StopRun("当前水量或体力不足以完成剩余目标。")
                 if preview:
                     # 预览到此为止，绝不调用移动、转向、选工具或浇水。
-                    self._finish("preview", "仅预览下一步，游戏未操作。", [], calls, replies, start)
+                    finish(self.log, "preview", "仅预览下一步，游戏未操作。", [], calls, replies, start)
                     return []
                 try:
                     after = self.skill.run(goal, expected=farm.state)
@@ -89,29 +89,30 @@ class AgentRunner:
                 self.log.record("progress", completed=memory.completed.copy(), quantity=choice.quantity)
                 print(f"[进度] {len(memory.completed)}/{choice.quantity} · {' '.join(memory.completed)}")
                 if len(memory.completed) == choice.quantity:
-                    self._finish("success", "目标已全部验证。", memory.completed, calls, replies, start)
+                    finish(self.log, "success", "目标已全部验证。", memory.completed, calls, replies, start)
                     return memory.completed
             raise StopRun(f"已达到 {MAX_CALLS} 次模型调用上限。")
         except (StopRun, AdapterError, KeyboardInterrupt) as exc:
-            self._finish("stopped", str(exc) or "用户中断", memory.completed if memory else [],
-                         calls, replies, start)
+            finish(self.log, "stopped", str(exc) or "用户中断", memory.completed if memory else [],
+                   calls, replies, start)
             raise
 
-    def _finish(self, status: str, reason: str, completed: list[str], calls: int,
-                replies: list[Response], start: float) -> None:
-        # 未收到用量（例如网络超时）时，不能把未知费用记成 0。
-        def total(field: str):
-            values = [getattr(reply, field) for reply in replies]
-            return sum(values) if calls == len(replies) and None not in values else None
 
-        elapsed = round((monotonic() - start) * 1000)
-        cost = total("cost_yuan")
-        cost = round(cost, 8) if cost is not None else None
-        inputs, outputs = total("input_tokens"), total("output_tokens")
-        self.log.record("task_end", status=status, reason=reason, completed=completed, calls=calls,
-                        elapsed_ms=elapsed, input_tokens=inputs, output_tokens=outputs, cost_yuan=cost)
-        tokens = f"输入 {inputs} / 输出 {outputs}" if inputs is not None and outputs is not None else "未知"
-        price = f"{cost:.8f} 元" if cost is not None else "未知"
-        print(f"[统计] {calls} 次调用 · 总耗时 {elapsed} ms · Token {tokens} · 估算 {price}")
-        if status != "stopped":
-            print(f"[结果] {reason}")
+def finish(log: Recorder, status: str, reason: str, completed: list[str], calls: int,
+           replies: list[Response], start: float) -> None:
+    # 未收到用量（例如网络超时）时，不能把未知费用记成 0。
+    def total(field: str):
+        values = [getattr(reply, field) for reply in replies]
+        return sum(values) if calls == len(replies) and None not in values else None
+
+    elapsed = round((monotonic() - start) * 1000)
+    cost = total("cost_yuan")
+    cost = round(cost, 8) if cost is not None else None
+    inputs, outputs = total("input_tokens"), total("output_tokens")
+    log.record("task_end", status=status, reason=reason, completed=completed, calls=calls,
+               elapsed_ms=elapsed, input_tokens=inputs, output_tokens=outputs, cost_yuan=cost)
+    tokens = f"输入 {inputs} / 输出 {outputs}" if inputs is not None and outputs is not None else "未知"
+    price = f"{cost:.8f} 元" if cost is not None else "未知"
+    print(f"[统计] {calls} 次调用 · 总耗时 {elapsed} ms · Token {tokens} · 估算 {price}")
+    if status != "stopped":
+        print(f"[结果] {reason}")

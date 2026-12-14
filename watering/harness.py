@@ -28,10 +28,12 @@ def validate(action: Action, goal: Goal, state: Observation) -> None:
 
 
 class Harness:
-    def __init__(self, adapter: StarDojoAdapter, recorder: Recorder, policy=decide):
+    def __init__(self, adapter: StarDojoAdapter, recorder: Recorder, policy=decide, *,
+                 stop_on_timeout: bool = False):
         self.adapter = adapter
         self.recorder = recorder
         self.policy = policy
+        self.stop_on_timeout = stop_on_timeout
 
     def _observe(self, step: int, phase: str) -> Observation:
         raw = self.adapter.observe()
@@ -56,9 +58,10 @@ class Harness:
         try:
             result = calls[name](*args)
         except RequestTimeout:
-            if action.name != "use":
-                raise
             self.recorder.record("timeout", step=step, name=name)
+            # 批量任务不能让不确定的动作影响下一株。保留单株模式的只读复核。
+            if self.stop_on_timeout or action.name != "use":
+                raise
             print("[核实] 浇水回执超时，只回读游戏状态，不重发。")
             return None
         self.recorder.record("ack", step=step, result=result)

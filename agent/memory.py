@@ -17,7 +17,7 @@ class TaskMemory:
     completed: list[str] = field(default_factory=list)
     unreachable: set[str] = field(default_factory=set)
 
-    def candidates(self, farm: Farm) -> list[str]:
+    def verify_progress(self, farm: Farm) -> None:
         # 每轮用初始作物集合和已验证的执行记录复算，避免把外部变化计入成果。
         expected = self.initial.state.crops.copy()
         for name in self.completed:
@@ -25,6 +25,9 @@ class TaskMemory:
             expected[goal.tile] = (goal.seed, True)
         if farm.state.crops != expected:
             raise StopRun("作物与本轮进度不一致，停止操作。")
+
+    def candidates(self, farm: Farm) -> list[str]:
+        self.verify_progress(farm)
         pool = self.allowed if self.intent else farm.dry
         return [name for name in pool if name in farm.dry and name not in self.unreachable]
 
