@@ -3,8 +3,9 @@
 from unittest import TestCase
 
 from agent.world import Farm
+from runtime.errors import StopRun
 from tests.test_runner import SimFarm
-from watering.evaluator import MIXED_ID, StopRun, inspect
+from watering.evaluator import MIXED_ID, inspect
 from watering.recorder import _summary
 
 

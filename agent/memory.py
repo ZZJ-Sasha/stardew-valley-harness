@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 
-from watering.evaluator import StopRun
+from runtime.errors import StopRun
 
 from .planner import Decision, Intent, check_instruction, target_pool
 from .world import Farm

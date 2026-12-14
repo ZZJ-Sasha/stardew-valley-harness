@@ -5,9 +5,9 @@ from unittest import TestCase
 from unittest.mock import Mock, call, patch
 
 from agent.navigation import Travel, inspect_world, route
+from runtime.errors import StopRun
 from tests.v5_fixture import frame5
 from watering.adapter import AdapterError, RequestTimeout, StarDojoAdapter
-from watering.evaluator import StopRun
 from watering.recorder import Recorder
 
 

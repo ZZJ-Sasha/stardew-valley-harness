@@ -5,8 +5,9 @@ from agent.journey_plan import budget, handles, parse_journey
 from agent.navigation import inspect_world
 from agent.production import max_batch
 from agent.world import Farm
+from runtime.errors import StopRun
 from tests.test_navigation import frame6
-from watering.evaluator import StopRun, inspect
+from watering.evaluator import inspect
 
 
 class JourneyPlanTests(TestCase):

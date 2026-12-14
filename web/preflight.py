@@ -21,7 +21,8 @@ from agent.session import SessionMemory
 from agent.skills import GRAB, SCYTHE, WATER
 from agent.tasks import targets
 from agent.world import Farm
-from watering.evaluator import JOURNEY_ID, SAMPLE_PLAYERS, StopRun, inspect
+from runtime.errors import StopRun
+from watering.evaluator import JOURNEY_ID, SAMPLE_PLAYERS, inspect
 
 
 def _observe(raw):

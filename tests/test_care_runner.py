@@ -8,11 +8,11 @@ from unittest.mock import Mock, call, patch
 
 from agent.model import Bailian, Response
 from agent.session import SessionMemory
+from runtime.errors import StopRun
 from tests.live_v4 import GRAB, HARVEST, TASK, WATER, cells, products, verify
 from tests.test_farm_state import mixed_frame
 from tests.test_runner import SimFarm
 from watering.adapter import AdapterError, RequestTimeout, StarDojoAdapter
-from watering.evaluator import StopRun
 from watering.recorder import Recorder
 
 

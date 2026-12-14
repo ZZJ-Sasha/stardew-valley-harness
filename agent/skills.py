@@ -3,13 +3,14 @@
 from dataclasses import dataclass
 from typing import Protocol
 
+from runtime.errors import StopRun
 from watering.adapter import StarDojoAdapter
-from watering.evaluator import Goal, Observation, PRODUCE, StopRun, WATERING_CAN, evaluate
+from watering.evaluator import PRODUCE, WATERING_CAN, Goal, Observation, evaluate
 from watering.harness import Harness, check_water_land
 from watering.policy import decide_nearby
 from watering.recorder import Recorder
 
-from .land_skills import AdjacentSkill, ClearSkill, PlantSkill, TillSkill, TOOLS, Unavailable, land_at
+from .land_skills import TOOLS, AdjacentSkill, ClearSkill, PlantSkill, TillSkill, Unavailable, land_at
 
 WATER = "water_crop"
 GRAB = "harvest_crop"

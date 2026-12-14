@@ -4,7 +4,7 @@ import json
 import re
 from dataclasses import asdict, dataclass
 
-from watering.evaluator import StopRun
+from runtime.errors import StopRun
 
 from .model import MODEL, Response
 from .prompts import SYSTEM

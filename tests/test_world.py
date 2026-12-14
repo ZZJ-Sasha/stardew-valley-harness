@@ -3,7 +3,8 @@ import unittest
 from dataclasses import replace
 
 from agent.world import Farm
-from watering.evaluator import Goal, Observation, StopRun
+from runtime.errors import StopRun
+from watering.evaluator import Goal, Observation
 
 
 class FarmTests(unittest.TestCase):

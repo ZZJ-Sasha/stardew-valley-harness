@@ -3,11 +3,11 @@
 import re
 from dataclasses import dataclass
 
-from watering.evaluator import StopRun
+from runtime.errors import StopRun
 
 from .skills import GRAB, SCYTHE, WATER
 from .tasks import _number
-from .world import Farm, _TILES
+from .world import _TILES, Farm
 
 SKILLS = (GRAB, SCYTHE, WATER)
 

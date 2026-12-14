@@ -9,10 +9,12 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
-from main import ROOT, RUNS, game_lock
+from runtime.errors import StopRun
+from runtime.lock import game_lock
+from runtime.paths import ROOT, RUNS
 from tests.live_v3 import TILES, valid_png
 from watering.adapter import AdapterError, StarDojoAdapter
-from watering.evaluator import PRODUCTION_ID, StopRun, _point, inspect
+from watering.evaluator import PRODUCTION_ID, _point, inspect
 
 BY_TILE = {value: name for name, value in TILES.items()}
 LOWER = {f"B{i}" for i in range(1, 7)}

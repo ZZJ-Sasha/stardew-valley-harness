@@ -3,10 +3,11 @@ from unittest import TestCase
 from unittest.mock import Mock
 
 from agent.routes import route
-from agent.skills import GRAB, SCYTHE, SkillExecutor, Unavailable, WATER
+from agent.skills import GRAB, SCYTHE, WATER, SkillExecutor, Unavailable
 from agent.world import Farm
+from runtime.errors import StopRun
 from tests.test_farm_state import mixed_frame
-from watering.evaluator import StopRun, Stack, inspect
+from watering.evaluator import Stack, inspect
 
 
 class SkillTests(TestCase):

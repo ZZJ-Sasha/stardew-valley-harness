@@ -8,9 +8,9 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from agent.session import SessionMemory
+from runtime.errors import StopRun
 from tests.test_farm_state import mixed_frame
 from tests.test_harness import frame
-from watering.evaluator import StopRun
 from watering.recorder import _summary
 
 

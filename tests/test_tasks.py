@@ -1,8 +1,8 @@
 from unittest import TestCase
 
 from agent.tasks import parse_task, targets
+from runtime.errors import StopRun
 from tests.test_planner import sample
-from watering.evaluator import StopRun
 
 
 class TaskTests(TestCase):

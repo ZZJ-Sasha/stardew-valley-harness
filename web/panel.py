@@ -9,9 +9,10 @@ from pathlib import Path
 from threading import Event, Lock, Thread
 from time import monotonic
 
-from main import dispatch, game_lock
+from main import dispatch
+from runtime.errors import StopRun
+from runtime.lock import game_lock
 from watering.adapter import AdapterError
-from watering.evaluator import StopRun
 from watering.recorder import Recorder
 
 from .preflight import Prepared, prepare, state

@@ -5,10 +5,12 @@ import subprocess
 import time
 from pathlib import Path
 
-from main import ROOT, RUNS, game_lock
+from runtime.errors import StopRun
+from runtime.lock import game_lock
+from runtime.paths import ROOT, RUNS
 from tests.live_v3 import TILES, valid_png
 from watering.adapter import AdapterError, StarDojoAdapter
-from watering.evaluator import MIXED_ID, StopRun, _point, inspect
+from watering.evaluator import MIXED_ID, _point, inspect
 
 TASK = "成熟的收获，缺水的浇水"
 GRAB = {"A2", "A3", "B1", "B2", "B3"}

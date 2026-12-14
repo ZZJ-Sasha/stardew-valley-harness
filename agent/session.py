@@ -8,7 +8,8 @@ from contextlib import closing
 from hashlib import sha256
 from pathlib import Path
 
-from watering.evaluator import Observation, PRODUCE, SAMPLE_PLAYERS, StopRun, _point, inspect
+from runtime.errors import StopRun
+from watering.evaluator import PRODUCE, SAMPLE_PLAYERS, Observation, _point, inspect
 
 from .tasks import STRATEGIES
 from .world import _TILES

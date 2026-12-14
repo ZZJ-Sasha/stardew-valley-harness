@@ -5,10 +5,11 @@ from abc import ABC, abstractmethod
 from collections import Counter
 from dataclasses import replace
 
+from runtime.errors import StopRun, Unreachable
 from watering.adapter import RequestTimeout
-from watering.evaluator import Goal, JOURNEY_ID, LandTile, Observation, OBSTACLES, PRODUCE, PRODUCTION_ID, StopRun
+from watering.evaluator import JOURNEY_ID, OBSTACLES, PRODUCE, PRODUCTION_ID, Goal, LandTile, Observation
 from watering.harness import Harness
-from watering.policy import Unreachable, nearby_approaches
+from watering.policy import nearby_approaches
 
 
 class Unavailable(StopRun):

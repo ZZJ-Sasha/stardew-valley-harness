@@ -10,9 +10,9 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from main import RUNS
+from runtime import paths
+from runtime.errors import StopRun
 from watering.adapter import AdapterError, StarDojoAdapter
-from watering.evaluator import StopRun
 
 from .panel import Panel
 from .progress import friendly
@@ -34,7 +34,9 @@ class Submission(BaseModel):
     choice: int | None = None
 
 
-def create_app(game=None, root=RUNS):
+def create_app(game=None, root=None):
+    if root is None:
+        root = paths.RUNS
     panel = Panel(game if game is not None else StarDojoAdapter(), root)
 
     @asynccontextmanager

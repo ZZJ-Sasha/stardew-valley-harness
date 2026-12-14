@@ -1,25 +1,17 @@
 """本地实验入口。只连接已经启动的 StarDojo 游戏。"""
 
 import argparse
-import fcntl
 import sys
-from contextlib import contextmanager
 from functools import partial
-from pathlib import Path
 
+from runtime import paths
+from runtime.errors import StopRun
+from runtime.lock import game_lock
+from runtime.paths import GAME, JOURNEY_SAVE, MIXED_SAVE, MOD, PRODUCTION_SAVE, SAVE
 from watering.adapter import AdapterError, StarDojoAdapter
-from watering.evaluator import Goal, JOURNEY_ID, SAMPLE_PLAYERS, StopRun, inspect
+from watering.evaluator import JOURNEY_ID, SAMPLE_PLAYERS, Goal, inspect
 from watering.harness import Harness
 from watering.recorder import Recorder
-
-ROOT = Path(__file__).resolve().parent
-RUNS = ROOT / "runs"
-GAME = Path.home() / "Library/Application Support/Steam/steamapps/common/Stardew Valley/Contents/MacOS"
-MOD = Path.home() / "Library/Application Support/StardewHarness/Mods/StardojoMod"
-SAVE = Path.home() / ".config/StardewValley/Saves/StarDojo_396780002"
-MIXED_SAVE = SAVE.parent / "AgentV4_496780004"
-PRODUCTION_SAVE = SAVE.parent / "AgentV5_596780005"
-JOURNEY_SAVE = SAVE.parent / f"AgentV6_{JOURNEY_ID}"
 
 
 def journey_summary(raw: dict) -> str:
@@ -73,13 +65,13 @@ def observe(adapter: StarDojoAdapter) -> None:
     if raw.get("SaveId") == JOURNEY_ID:
         print(f"[行程] {journey_summary(raw)}")
         if raw["Player"]["Location"] != "Farm":
-            log = Recorder(RUNS)
+            log = Recorder(paths.RUNS)
             log.snapshot(raw, step=0, phase="observe")
             print(f"[记录] {log.directory}")
             return
     state = inspect(raw)
     goal = Goal()
-    log = Recorder(RUNS)
+    log = Recorder(paths.RUNS)
     log.snapshot(raw, step=0, phase="observe")
     print(f"[观察] {SAMPLE_PLAYERS[state.save_id]} · Farm {state.position}，面向{'上右下左'[state.facing]}方")
     print(f"[背包] 当前 {state.item}，体力 {state.stamina:g}")
@@ -93,20 +85,6 @@ def observe(adapter: StarDojoAdapter) -> None:
             print(land_report(Farm(state)))
     elif goal.tile in state.crops:
         print(f"[目标] {goal.tile} {'已浇水' if state.watered(goal) else '尚未浇水'}")
-
-
-@contextmanager
-def game_lock(root: Path | None = None):
-    # 单株和批量任务共享同一个游戏实例，不能交错下发动作。
-    if root is None:
-        root = RUNS
-    root.mkdir(parents=True, exist_ok=True)
-    with (root / ".water-one.lock").open("a") as lock:
-        try:
-            fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise StopRun("已有农场任务运行中。") from None
-        yield
 
 
 def dispatch(text: str, adapter: StarDojoAdapter, log: Recorder, *, preview=False,
@@ -153,7 +131,7 @@ def main() -> int:
     try:
         if args.command == "replay":
             from agent.replay import replay
-            replay(RUNS, args.run_id)
+            replay(paths.RUNS, args.run_id)
             return 0
         adapter = StarDojoAdapter()
         if args.command == "doctor":
@@ -162,7 +140,7 @@ def main() -> int:
             observe(adapter)
         else:
             with game_lock():
-                log = Recorder(RUNS)
+                log = Recorder(paths.RUNS)
                 print(f"[记录] {log.directory}")
                 if args.command == "water-one":
                     Harness(adapter, log).run()

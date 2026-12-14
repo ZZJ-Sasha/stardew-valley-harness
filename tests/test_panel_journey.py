@@ -8,11 +8,11 @@ from unittest.mock import Mock, patch
 from agent.journey import JourneyRunner, analyze_journey
 from agent.journey_memory import JourneyMemory
 from agent.production_runner import ProductionRunner
+from runtime.errors import StopRun
 from tests.test_journey import JourneyFarm
 from tests.test_land_skills import ProductionFarm
 from tests.test_production_runner import AUTO, LOWER, reply
 from watering.adapter import StarDojoAdapter
-from watering.evaluator import StopRun
 from watering.recorder import Recorder
 
 

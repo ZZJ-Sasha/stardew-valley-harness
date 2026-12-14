@@ -5,7 +5,8 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable
 
-from watering.evaluator import StopRun, inspect
+from runtime.errors import StopRun
+from watering.evaluator import inspect
 
 from .journey_memory import Journey, JourneyMemory, field_signature, resources
 from .journey_plan import Budget, JourneyTask, budget, parse_journey

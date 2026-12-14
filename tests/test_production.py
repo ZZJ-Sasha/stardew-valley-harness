@@ -3,9 +3,10 @@ from unittest import TestCase
 
 from agent.production import ProductionTask, cost, max_batch, unavailable
 from agent.world import Farm
+from runtime.errors import StopRun
 from tests.test_farm_state import mixed_frame
 from tests.v5_fixture import frame5
-from watering.evaluator import StopRun, inspect
+from watering.evaluator import inspect
 
 
 class ProductionTests(TestCase):

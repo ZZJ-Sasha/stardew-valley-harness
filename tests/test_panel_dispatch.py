@@ -7,11 +7,14 @@ from unittest.mock import Mock, patch
 
 import main
 from agent.choices import select
+from runtime import paths
+from runtime.errors import StopRun
+from runtime.lock import game_lock
 from tests.test_batch import reply as water_reply
-from tests.test_care_runner import MixedFarm, reply as care_reply
+from tests.test_care_runner import MixedFarm
+from tests.test_care_runner import reply as care_reply
 from tests.test_journey import JourneyFarm
 from tests.test_runner import SimFarm
-from watering.evaluator import StopRun
 from watering.recorder import Recorder
 
 
@@ -29,13 +32,13 @@ class PanelDispatchTests(TestCase):
 
     def run_task(self, text, farm, *, choose=lambda labels: None, authorize=None, cancelled=None):
         self.events = []
-        with main.game_lock(self.root):
+        with game_lock(self.root):
             log = Recorder(self.root, notify=self.events.append, cancelled=cancelled)
             return main.dispatch(text, farm, log, authorize=authorize, choose=choose)
 
     def test_explicit_root_shares_cli_lock(self):
-        with patch.object(main, "RUNS", self.root), main.game_lock(), self.assertRaises(StopRun):
-            with main.game_lock(self.root):
+        with patch.object(paths, "RUNS", self.root), game_lock(), self.assertRaises(StopRun):
+            with game_lock(self.root):
                 self.fail("重复获得游戏锁")
 
     def test_web_choice_cannot_select_by_default_or_during_preview(self):

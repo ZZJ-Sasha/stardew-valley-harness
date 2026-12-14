@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass
 
-from watering.evaluator import StopRun
+from runtime.errors import StopRun
 
 from .navigation import CLOSE, World
 from .production import ProductionTask, max_batch

@@ -6,11 +6,10 @@ from unittest.mock import Mock, call, patch
 
 from agent.model import Bailian, Response
 from agent.production_runner import ProductionRunner
+from runtime.errors import StopRun
 from tests.test_land_skills import ProductionFarm
 from watering.adapter import RequestTimeout, StarDojoAdapter
-from watering.evaluator import StopRun
 from watering.recorder import Recorder
-
 
 LOWER = "把下排六格可用土地全部种上防风草"
 AUTO = "帮我种五格防风草"

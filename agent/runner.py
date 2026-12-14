@@ -3,10 +3,10 @@
 from dataclasses import asdict
 from time import monotonic
 
+from runtime.errors import StopRun, Unreachable
 from watering.adapter import AdapterError, StarDojoAdapter
-from watering.evaluator import StopRun, inspect
+from watering.evaluator import inspect
 from watering.harness import Harness
-from watering.policy import Unreachable
 from watering.recorder import Recorder
 
 from .memory import TaskMemory

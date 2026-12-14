@@ -9,11 +9,11 @@ from unittest.mock import Mock, patch
 
 from fastapi.testclient import TestClient
 
-from main import game_lock
+from runtime.errors import StopRun
+from runtime.lock import game_lock
 from tests.test_journey import JourneyFarm
 from tests.test_production_runner import AUTO, LOWER, reply
 from watering.adapter import AdapterError, RequestTimeout, StarDojoAdapter
-from watering.evaluator import StopRun
 from web.app import create_app
 
 

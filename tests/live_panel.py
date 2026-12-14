@@ -10,10 +10,12 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from agent.navigation import inspect_world
-from main import RUNS, game_lock
+from runtime.errors import StopRun
+from runtime.lock import game_lock
+from runtime.paths import RUNS
 from tests import live_v4, live_v6
 from watering.adapter import AdapterError, StarDojoAdapter
-from watering.evaluator import JOURNEY_ID, StopRun, inspect
+from watering.evaluator import JOURNEY_ID, inspect
 from watering.recorder import Recorder
 
 ORIGIN = "http://127.0.0.1:10784"

@@ -7,7 +7,8 @@ from dataclasses import asdict, dataclass
 from hashlib import sha256
 from pathlib import Path
 
-from watering.evaluator import Observation, StopRun, inspect
+from runtime.errors import StopRun
+from watering.evaluator import Observation, inspect
 
 from .journey_plan import parse_journey
 from .navigation import inspect_world, route

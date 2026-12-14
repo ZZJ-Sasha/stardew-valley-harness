@@ -13,11 +13,11 @@ from agent.journey_memory import JourneyMemory
 from agent.model import Bailian
 from agent.navigation import inspect_world
 from agent.replay import replay
+from runtime.errors import StopRun
 from tests.test_land_skills import ProductionFarm
 from tests.test_navigation import SimTravel
 from tests.test_production_runner import AUTO, LOWER, reply
 from watering.adapter import RequestTimeout, StarDojoAdapter
-from watering.evaluator import StopRun
 from watering.recorder import Recorder
 
 

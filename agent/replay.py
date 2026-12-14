@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path
 
-from watering.evaluator import StopRun
+from runtime.errors import StopRun
 
 _SKILLS = {"harvest_crop": "采摘", "harvest_with_scythe": "镰刀收割", "water_crop": "浇水"}
 _GROUPS = {**_SKILLS, "healthy": "健康", "empty": "空地", "dead": "枯死"}

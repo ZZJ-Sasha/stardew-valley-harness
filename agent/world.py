@@ -2,8 +2,8 @@
 
 from dataclasses import dataclass
 
-from watering.evaluator import Goal, Observation, PLOT, PRODUCE, StopRun
-
+from runtime.errors import StopRun
+from watering.evaluator import PLOT, PRODUCE, Goal, Observation
 
 # 编号绑定绝对格坐标。即使观察顺序改变、缺株或部分已浇水，A6 始终是 (64, 18)。
 _TILES = PLOT

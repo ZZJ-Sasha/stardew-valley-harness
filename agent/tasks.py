@@ -3,9 +3,9 @@
 import re
 from dataclasses import dataclass, replace
 
-from watering.evaluator import StopRun
+from runtime.errors import StopRun
 
-from .world import Farm, _TILES
+from .world import _TILES, Farm
 
 STRATEGIES = ("left_to_right", "right_to_left", "nearest_first", "snake")
 _NUMBER = r"[0-9零一二两三四五六七八九十百]+"

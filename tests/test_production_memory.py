@@ -8,10 +8,10 @@ from unittest import TestCase
 from agent.production_memory import Checkpoint, ProductionMemory
 from agent.production_plan import parse_production
 from agent.session import SessionMemory
+from runtime.errors import StopRun
 from tests.test_farm_state import mixed_frame
 from tests.test_harness import frame
 from tests.test_land_skills import ProductionFarm
-from watering.evaluator import StopRun
 
 
 class ProductionMemoryTests(TestCase):

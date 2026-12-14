@@ -6,9 +6,10 @@ import sys
 import time
 from pathlib import Path
 
-from main import ROOT, RUNS
+from runtime.errors import StopRun
+from runtime.paths import ROOT, RUNS
 from watering.adapter import StarDojoAdapter
-from watering.evaluator import StopRun, inspect
+from watering.evaluator import inspect
 
 CASES = {
     "浇上排最右边的三株作物": {(65, 18), (66, 18), (67, 18)},

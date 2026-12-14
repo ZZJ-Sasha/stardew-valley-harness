@@ -6,7 +6,7 @@ from io import StringIO
 from pathlib import Path
 
 from agent.replay import format_work, replay
-from watering.evaluator import StopRun
+from runtime.errors import StopRun
 
 
 class ReplayTests(unittest.TestCase):

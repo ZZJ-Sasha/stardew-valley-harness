@@ -2,9 +2,10 @@
 
 from dataclasses import dataclass
 
-from watering.evaluator import OBSTACLES, Observation, PRODUCE, StopRun, WATERING_CAN
+from runtime.errors import StopRun
+from watering.evaluator import OBSTACLES, PRODUCE, WATERING_CAN, Observation
 
-from .world import Farm, _TILES
+from .world import _TILES, Farm
 
 TILL = "till_soil"
 PLANT = "plant_seed"

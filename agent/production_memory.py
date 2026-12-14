@@ -8,7 +8,8 @@ from dataclasses import asdict, dataclass, replace
 from hashlib import sha256
 from pathlib import Path
 
-from watering.evaluator import OBSTACLES, PLOT, PRODUCE, Observation, StopRun, inspect
+from runtime.errors import StopRun
+from watering.evaluator import OBSTACLES, PLOT, PRODUCE, Observation, inspect
 
 from .production import PLANT, TILL, WATER, ProductionTask
 from .production_plan import parse_production

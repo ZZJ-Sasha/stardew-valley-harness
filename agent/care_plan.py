@@ -3,9 +3,10 @@
 import json
 from dataclasses import dataclass
 
-from watering.evaluator import StopRun, WATERING_CAN
+from runtime.errors import StopRun
+from watering.evaluator import WATERING_CAN
 
-from .care import CareTask, SKILLS
+from .care import SKILLS, CareTask
 from .model import MODEL, Response
 from .routes import route
 from .skills import WATER

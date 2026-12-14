@@ -6,8 +6,8 @@ from unittest.mock import patch
 
 from openai import APITimeoutError
 
-from agent.model import Bailian, MODEL, estimated_cost, project_key
-from watering.evaluator import StopRun
+from agent.model import MODEL, Bailian, estimated_cost, project_key
+from runtime.errors import StopRun
 
 
 class ModelTests(TestCase):

@@ -3,8 +3,9 @@ from unittest import TestCase
 
 from agent.routes import STRATEGIES, route
 from agent.world import Farm
-from watering.evaluator import Observation, StopRun
-from watering.policy import Action, Unreachable, decide, decide_nearby
+from runtime.errors import StopRun, Unreachable
+from watering.evaluator import Observation
+from watering.policy import Action, decide, decide_nearby
 
 
 def sample(position=(64, 15)):

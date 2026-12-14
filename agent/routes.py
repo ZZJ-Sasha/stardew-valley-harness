@@ -1,6 +1,7 @@
 """只排列本次任务锁定的作物，实际寻路和可达性由游戏判定。"""
 
-from watering.evaluator import Goal, Point, StopRun
+from runtime.errors import StopRun
+from watering.evaluator import Goal, Point
 from watering.policy import manhattan, nearby_approaches
 
 from .tasks import STRATEGIES

@@ -5,14 +5,16 @@ from unittest import TestCase
 from unittest.mock import patch
 
 import main
-from watering.evaluator import StopRun
+from runtime import paths
+from runtime.errors import StopRun
+from runtime.lock import game_lock
 
 
 class CommandTests(TestCase):
     def setUp(self):
         temporary = TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
-        for change in (patch.object(main, "RUNS", Path(temporary.name)), patch("builtins.print")):
+        for change in (patch.object(paths, "RUNS", Path(temporary.name)), patch("builtins.print")):
             change.start()
             self.addCleanup(change.stop)
 
@@ -31,7 +33,7 @@ class CommandTests(TestCase):
         with patch("main.StarDojoAdapter") as game, patch("agent.model.Bailian") as model, \
                 patch("agent.replay.replay") as replay:
             self.assertEqual(self.invoke("replay", "sample"), 0)
-            replay.assert_called_once_with(main.RUNS, "sample")
+            replay.assert_called_once_with(paths.RUNS, "sample")
             game.assert_not_called()
             model.assert_not_called()
 
@@ -84,7 +86,7 @@ class CommandTests(TestCase):
             self.assertEqual([c[0] for c in game.return_value.method_calls], ["observe"])
 
     def test_v1_and_agent_share_the_same_lock(self):
-        with main.game_lock(), patch("agent.model.Bailian") as model, patch("main.Harness") as skill:
+        with game_lock(), patch("agent.model.Bailian") as model, patch("main.Harness") as skill:
             self.assertEqual(self.invoke("agent", "浇一株"), 1)
             self.assertEqual(self.invoke("water-one"), 1)
             model.assert_not_called()

@@ -8,9 +8,9 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
+from runtime.errors import StopRun
 from tests import live_v5 as live
 from tests.v5_fixture import frame5
-from watering.evaluator import StopRun
 from watering.recorder import Recorder
 
 

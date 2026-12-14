@@ -1,7 +1,8 @@
 from unittest import TestCase
 
+from runtime.errors import StopRun
 from tests.v5_fixture import frame5
-from watering.evaluator import StopRun, inspect
+from watering.evaluator import inspect
 from watering.recorder import _summary
 
 

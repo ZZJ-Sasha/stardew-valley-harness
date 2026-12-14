@@ -5,7 +5,8 @@ from unittest import TestCase
 from agent.model import MODEL, Response
 from agent.planner import Intent, check_instruction, parse, request_for, target_pool
 from agent.world import Farm
-from watering.evaluator import Observation, StopRun
+from runtime.errors import StopRun
+from watering.evaluator import Observation
 
 
 def sample():

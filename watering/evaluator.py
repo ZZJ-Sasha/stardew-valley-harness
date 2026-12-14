@@ -4,6 +4,8 @@ import re
 from dataclasses import dataclass, field
 from math import isfinite
 
+from runtime.errors import StopRun
+
 Point = tuple[int, int]
 WATERING_CAN = "Watering Can"
 SAMPLE_ID = "396780002"
@@ -17,10 +19,6 @@ PLOT = {f"{row}{i}": (58 + i, y) for row, y, n in (("A", 18, 9), ("B", 19, 7))
 OBSTACLES = {"weeds": frozenset(("674", "675", "784")), "twig": frozenset(("294", "295")),
              "stone": frozenset(("343", "450"))}
 PRODUCE = {"472": ("24", "Parsnip", "grab"), "477": ("250", "Kale", "scythe")}
-
-
-class StopRun(Exception):
-    """本轮必须停止，不得继续发动作。"""
 
 
 @dataclass(frozen=True)

@@ -11,10 +11,12 @@ from unittest.mock import Mock, patch
 
 import main
 from agent.replay import replay
+from runtime import paths
+from runtime.errors import StopRun
 from tests import live_v6 as live
 from tests.test_journey import JourneyFarm
 from tests.test_production_runner import reply
-from watering.evaluator import StopRun, inspect
+from watering.evaluator import inspect
 
 
 class LiveV6Tests(TestCase):
@@ -23,7 +25,7 @@ class LiveV6Tests(TestCase):
         self.addCleanup(folder.cleanup)
         self.runs = Path(folder.name) / "runs"
         self.game = JourneyFarm()
-        for swap in (patch.object(main, "RUNS", self.runs), patch.object(live, "RUNS", self.runs),
+        for swap in (patch.object(paths, "RUNS", self.runs), patch.object(live, "RUNS", self.runs),
                      patch.object(main, "StarDojoAdapter", return_value=self.game), patch("time.sleep"),
                      patch("agent.production_runner.Bailian", return_value=Mock(complete=Mock(side_effect=reply)))):
             swap.start()

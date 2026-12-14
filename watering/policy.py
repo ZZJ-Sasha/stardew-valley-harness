@@ -2,11 +2,8 @@
 
 from dataclasses import dataclass
 
-from .evaluator import Goal, Observation, Point, StopRun, WATERING_CAN
-
-
-class Unreachable(StopRun):
-    """四个站位均明确失败时，外层才可以改选其他作物。"""
+from runtime.errors import StopRun, Unreachable
+from watering.evaluator import WATERING_CAN, Goal, Observation, Point
 
 
 @dataclass(frozen=True)

@@ -7,10 +7,16 @@ from pathlib import Path
 from time import monotonic
 
 from dotenv import dotenv_values
-from openai import (APIConnectionError, APIStatusError, APITimeoutError,
-                    DefaultHttpxClient, OpenAI, OpenAIError)
+from openai import (
+    APIConnectionError,
+    APIStatusError,
+    APITimeoutError,
+    DefaultHttpxClient,
+    OpenAI,
+    OpenAIError,
+)
 
-from watering.evaluator import StopRun
+from runtime.errors import StopRun
 
 ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 MODEL = "qwen3.7-flash"

@@ -4,14 +4,15 @@ import json
 import re
 from dataclasses import dataclass
 
-from watering.evaluator import Goal, PRODUCE, StopRun
+from runtime.errors import StopRun
+from watering.evaluator import PRODUCE, Goal
 from watering.policy import manhattan
 
 from .model import MODEL, Response
 from .production import PLANT, TOOLS, WATER, ProductionTask, cost, max_batch, unavailable
 from .routes import route
 from .tasks import STRATEGIES, _number
-from .world import Farm, _TILES
+from .world import _TILES, Farm
 
 _SEEDS = {"防风草": "472", "羽衣甘蓝": "477"}
 _ROWS = (("A", r"上[面边方的]*[一1]?[排行]|第[一1][排行]|A[排行]"),

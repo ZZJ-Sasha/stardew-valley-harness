@@ -7,8 +7,9 @@ from dataclasses import dataclass
 from math import isfinite
 from typing import Callable
 
-from watering.adapter import RequestTimeout, StarDojoAdapter, TRAVEL_EXITS
-from watering.evaluator import JOURNEY_ID, SAMPLE_PLAYERS, Point, Stack, StopRun, _bag, _point
+from runtime.errors import StopRun
+from watering.adapter import TRAVEL_EXITS, RequestTimeout, StarDojoAdapter
+from watering.evaluator import JOURNEY_ID, SAMPLE_PLAYERS, Point, Stack, _bag, _point
 from watering.recorder import Recorder
 
 PRICES = {"472": 20, "477": 70}

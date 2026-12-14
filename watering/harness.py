@@ -3,8 +3,10 @@
 import time
 from dataclasses import asdict, replace
 
+from runtime.errors import StopRun
+from watering.evaluator import SAMPLE_PLAYERS, WATERING_CAN, Goal, Observation, evaluate, inspect
+
 from .adapter import AdapterError, RequestTimeout, StarDojoAdapter
-from .evaluator import Goal, Observation, SAMPLE_PLAYERS, StopRun, WATERING_CAN, evaluate, inspect
 from .policy import Action, decide
 from .recorder import Recorder
 

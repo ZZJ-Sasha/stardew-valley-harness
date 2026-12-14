@@ -4,8 +4,8 @@ from unittest import TestCase
 
 from agent.strategy import batch_request, read_strategy
 from agent.tasks import parse_task
-from tests.test_planner import sample, answer
-from watering.evaluator import StopRun
+from runtime.errors import StopRun
+from tests.test_planner import answer, sample
 
 
 class StrategyTests(TestCase):

@@ -5,14 +5,14 @@ from contextlib import closing
 from dataclasses import asdict, replace
 from time import monotonic
 
+from runtime.errors import StopRun, Unreachable
 from watering.adapter import AdapterError, StarDojoAdapter
-from watering.evaluator import Goal, Observation, StopRun, inspect
-from watering.policy import Unreachable
+from watering.evaluator import Goal, Observation, inspect
 from watering.recorder import Recorder
 
 from .batch import MAX_PLANS
 from .model import Bailian, Response
-from .production import ProductionTask, PLANT, WATER, cost, max_batch, unavailable
+from .production import PLANT, WATER, ProductionTask, cost, max_batch, unavailable
 from .production_memory import Checkpoint, ProductionMemory
 from .production_plan import parse_production, request, validate
 from .runner import finish

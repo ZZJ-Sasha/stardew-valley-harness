@@ -5,11 +5,12 @@ import subprocess
 import time
 from pathlib import Path
 
-from main import ROOT, RUNS, game_lock
+from runtime.errors import StopRun
+from runtime.lock import game_lock
+from runtime.paths import ROOT, RUNS
 from tests.live_acceptance import load_sample
 from watering.adapter import AdapterError, StarDojoAdapter
-from watering.evaluator import Observation, StopRun, inspect
-
+from watering.evaluator import Observation, inspect
 
 # 验收答案独立于模型、路线规划和任务记忆。空集合表示只检查，不发游戏动作。
 CASES = (

@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
-from .evaluator import StopRun
+from runtime.errors import StopRun
 
 
 def _pick(data: dict, *fields: str) -> dict:

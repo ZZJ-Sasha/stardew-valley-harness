@@ -11,7 +11,8 @@ from fastapi.testclient import TestClient
 from playwright.sync_api import expect, sync_playwright
 
 from tests.test_batch import reply as water_reply
-from tests.test_care_runner import MixedFarm, reply as care_reply
+from tests.test_care_runner import MixedFarm
+from tests.test_care_runner import reply as care_reply
 from tests.test_journey import JourneyFarm
 from tests.test_production_runner import reply
 from tests.test_runner import SimFarm
@@ -176,7 +177,7 @@ def scenario(browser, game, folder, *, width=375):
 
 def live_care(browser, folder):
     """通过实际 HTTP 和游戏回读确认 V6 一键打理，再无保存重载。"""
-    from main import game_lock
+    from runtime.lock import game_lock
     from tests import live_v6
     from tests.live_panel import check, exit_sample
     from watering.adapter import StarDojoAdapter
