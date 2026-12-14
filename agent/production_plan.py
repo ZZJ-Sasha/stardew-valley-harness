@@ -121,7 +121,8 @@ class _ProductionFarm(Farm):
         return Goal(self.state.land[name].position)
 
 
-def _candidates(task: ProductionTask, farm: Farm, jobs: dict[str, list[str]], quantity: int) -> list[str]:
+def _candidates(task: ProductionTask, farm: Farm, jobs: dict[str, list[str]], quantity: int,
+                incoming: int) -> list[str]:
     # 重新规划只允许从尚未完成的已授权地块中选择。
     if type(quantity) is not int or quantity < 1 or (task.quantity and quantity > task.quantity):
         raise StopRun("生产计划数量无效。")
@@ -129,9 +130,9 @@ def _candidates(task: ProductionTask, farm: Farm, jobs: dict[str, list[str]], qu
                                 or task.scope != "all" and n[0] != task.scope
                                 or task.ids and n not in task.ids for n in jobs):
         raise StopRun("候选地块超出生产授权范围。")
-    if max_batch(farm.state, jobs, task.seed, quantity) < quantity:
+    if max_batch(farm.state, jobs, task.seed, quantity, incoming=incoming) < quantity:
         raise StopRun("当前资源无法完成指定数量的生产任务。")
-    return [n for n, steps in jobs.items() if not unavailable(farm.state, steps, task.seed)]
+    return [n for n, steps in jobs.items() if not unavailable(farm.state, steps, task.seed, incoming=incoming)]
 
 
 def _choices(task: ProductionTask) -> tuple[list[str], list[str]]:
@@ -140,8 +141,9 @@ def _choices(task: ProductionTask) -> tuple[list[str], list[str]]:
     return strategies, paths
 
 
-def request(text: str, task: ProductionTask, farm: Farm, jobs: dict[str, list[str]], quantity: int) -> dict:
-    names = _candidates(task, farm, jobs, quantity)
+def request(text: str, task: ProductionTask, farm: Farm, jobs: dict[str, list[str]], quantity: int,
+            *, incoming: int = 0) -> dict:
+    names = _candidates(task, farm, jobs, quantity, incoming)
     strategies, paths = _choices(task)
     state = farm.state
     candidates = []
@@ -161,6 +163,10 @@ def request(text: str, task: ProductionTask, farm: Farm, jobs: dict[str, list[st
                       "seed_count": state.seeds().get(task.seed, 0)},
         "candidates": candidates,
     }
+    system = SYSTEM
+    if incoming:
+        payload["resources"]["purchase_before_planting"] = incoming
+        system += "\n播种前将补购 purchase_before_planting 颗种子，届时可用量为现有 seed_count 加上补购数。"
     fields = {
         "strategy": {"type": "string", "enum": strategies},
         "targets": {"type": "array", "minItems": quantity, "maxItems": quantity,
@@ -169,14 +175,15 @@ def request(text: str, task: ProductionTask, farm: Farm, jobs: dict[str, list[st
         "reason": {"type": "string", "minLength": 1, "maxLength": 512},
     }
     return {"model": MODEL, "extra_body": {"enable_thinking": False},
-            "messages": [{"role": "system", "content": SYSTEM},
+            "messages": [{"role": "system", "content": system},
                          {"role": "user", "content": json.dumps(payload, ensure_ascii=False, separators=(",", ":"))}],
             "response_format": {"type": "json_schema", "json_schema": {
                 "name": "farm_production", "strict": True, "schema": {"type": "object", "properties": fields,
                  "required": list(fields), "additionalProperties": False}}}}
 
 
-def validate(response: Response, task: ProductionTask, farm: Farm, jobs: dict[str, list[str]], quantity: int) -> Plan:
+def validate(response: Response, task: ProductionTask, farm: Farm, jobs: dict[str, list[str]], quantity: int,
+             *, incoming: int = 0) -> Plan:
     try:
         data = json.loads(response.content)
     except (ValueError, TypeError, RecursionError) as exc:
@@ -186,14 +193,14 @@ def validate(response: Response, task: ProductionTask, farm: Farm, jobs: dict[st
         raise StopRun("生产计划被截断或字段无效。")
     strategy, path, reason, names = (data[k] for k in ("strategy", "route", "reason", "targets"))
     strategies, paths = _choices(task)
-    allowed = _candidates(task, farm, jobs, quantity)
+    allowed = _candidates(task, farm, jobs, quantity, incoming)
     if (strategy not in strategies or path not in paths
             or not isinstance(reason, str) or not reason.isprintable() or not reason.strip() or len(reason) > 512
             or not isinstance(names, list) or len(names) != quantity
             or any(not isinstance(n, str) or n not in allowed for n in names)
             or len(set(names)) != quantity):
         raise StopRun("生产计划包含越界或重复目标，或没有遵守指定策略及数量。")
-    problem = unavailable(farm.state, [step for n in names for step in jobs[n]], task.seed)
+    problem = unavailable(farm.state, [step for n in names for step in jobs[n]], task.seed, incoming=incoming)
     if problem:
         raise StopRun(f"模型选中的地块超出生产预算，{problem}。")
     ordered = route(_ProductionFarm(farm.state), names, path, require_dry=False)

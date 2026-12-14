@@ -29,7 +29,7 @@ class ProductionTask:
     def jobs(self, farm: Farm) -> dict[str, list[str]]:
         state = farm.state
         if not state.v5 or state.land.keys() != _TILES.keys():
-            raise StopRun("生产任务需要 Agent V5 的完整地块观察。")
+            raise StopRun("生产任务需要 Agent V5 或 V6 的完整地块观察。")
         if self.mode not in ("grow", "plant", "clear", "till"):
             raise StopRun("请明确指定本次生产操作。")
         if self.mode in ("grow", "plant") and self.seed not in PRODUCE:
@@ -72,9 +72,10 @@ def cost(steps: list[str]) -> int:
     return sum(_COSTS[step] for step in steps)
 
 
-def unavailable(state: Observation, steps: list[str], seed: str | None) -> str | None:
+def unavailable(state: Observation, steps: list[str], seed: str | None, *, incoming: int = 0) -> str | None:
     """可传一格的剩余步骤，也可传模型选中的整批步骤做总量校验。"""
-    if PLANT in steps and state.seeds().get(seed, 0) < steps.count(PLANT):
+    # incoming 只给出发前的 V6 规划使用。返场与每次执行检查均依据实有库存。
+    if PLANT in steps and state.seeds().get(seed, 0) + incoming < steps.count(PLANT):
         return "指定品种的种子不足"
     for step in steps:
         tool = TOOLS.get(step)
@@ -90,14 +91,14 @@ def unavailable(state: Observation, steps: list[str], seed: str | None) -> str |
 
 
 def max_batch(state: Observation, jobs: dict[str, list[str]], seed: str | None,
-              limit: int | None = None) -> int:
+              limit: int | None = None, *, incoming: int = 0) -> int:
     """求可完整完成的最大格数，具体地块留给模型选择。"""
-    seeds, water = state.seeds().get(seed, 0), max(0, state.water_left or 0)
+    seeds, water = state.seeds().get(seed, 0) + incoming, max(0, state.water_left or 0)
     limit = len(jobs) if limit is None else limit
     # 相同格数、种子和用水量只保留最低体力成本，兼容湿地和已播未浇的续作。
     budgets = {(0, 0, 0): 0}
     for steps in jobs.values():
-        if unavailable(state, steps, seed):
+        if unavailable(state, steps, seed, incoming=incoming):
             continue
         for (count, s, w), energy in list(budgets.items()):
             key = (count + 1, s + steps.count(PLANT), w + steps.count(WATER))
