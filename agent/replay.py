@@ -97,6 +97,9 @@ def _snapshot(entry: dict, directory: Path) -> str:
     item = player["CurrentInventory"]["CurrentItem"]
     text = (f"[观察] {entry['phase']} · {player['Location']} ({point['X']}, {point['Y']})"
             f" · {item} · 体力 {player['Stamina']}")
+    if entry["observation"].get("JourneyV6"):
+        clock = entry["observation"]["GameState"]["Time"]
+        text += f" · {clock // 100:02}:{clock % 100:02} · 金币 {player['Money']} G"
     if entry.get("screenshot") is None:
         return text + "\n[截图] " + entry.get("screenshot_error", "未记录")
     path = _child(directory, entry["screenshot"])
@@ -110,7 +113,8 @@ def _render(entry: dict, directory: Path, *, care: bool = False) -> str:
     if event == "task_start":
         return f"[任务] {entry['task']} · {entry['mode']}"
     if event in ("production_plan", "production_step", "production_report", "production_skip",
-                 "production_limit", "land_survey", "production_resume"):
+                 "production_limit", "land_survey", "production_resume", "navigation", "shop",
+                 "journey_plan", "journey_step", "journey_report"):
         return entry["message"]
     if event == "farm_survey":
         return _survey(entry)
@@ -159,7 +163,9 @@ def _render(entry: dict, directory: Path, *, care: bool = False) -> str:
         return _snapshot(entry, directory)
     if event == "action":
         labels = {"move": "移动", "turn": "转向", "choose_item": "选工具", "use": "使用",
-                  "clear_tile": "清理", "till_soil": "锄地", "plant_seed": "播种", **_SKILLS}
+                  "clear_tile": "清理", "till_soil": "锄地", "plant_seed": "播种",
+                  "travel": "导航", "wait_open": "等待开门", "shop_open": "打开商店",
+                  "buy_seed": "购买种子", "shop_close": "关闭商店", **_SKILLS}
         args = ", ".join(map(str, entry["args"]))
         return f"[步骤 {entry['step']}] {labels.get(entry['name'], '')} {entry['name']}({args})"
     if event == "ack":
