@@ -114,6 +114,16 @@ class JourneyTests(TestCase):
         self.game.buy_seed.assert_not_called()
         self.assertEqual(self.farm.bag[5]["Quantity"], 4)
 
+    def test_buy_more_needs_verified_species(self):
+        with self.assertRaises(StopRun):
+            self.command("再买三颗")
+        self.readonly()
+        self.command("买两颗羽衣甘蓝种子")
+        self.command("再买三颗")
+        self.assertEqual(self.game.buy_seed.call_args_list, [call("477", 70)] * 3)
+        self.assertEqual(inspect_world(self.farm.raw).seeds, {"472": 2, "477": 5})
+        self.model.complete.assert_not_called()
+
     def test_budget_partial_and_duplicate(self):
         task = "种五格防风草，最多花40金"
         self.command(task, status="partial")

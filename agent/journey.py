@@ -81,11 +81,12 @@ class JourneyRunner(ProductionRunner):
             if request.production and not farm:
                 raise StopRun("新种植任务需要先观察土地，请先回农场。")
             task = request
-            if task.production and task.production.extra and not task.seed:
+            if task.extra and not task.seed:
                 if not previous or not previous.seed:
                     raise StopRun("没有可沿用的品种，请指定防风草或羽衣甘蓝。")
                 previous.check(raw)
-                task = replace(task, seed=previous.seed, production=replace(task.production, seed=previous.seed))
+                production = replace(task.production, seed=previous.seed) if task.production else None
+                task = replace(task, seed=previous.seed, production=production)
             trip = self._plan_trip(text, task, raw, world, farm)
             if trip is None:
                 return "partial", "没有可执行的地块或采购额度，未操作角色。"

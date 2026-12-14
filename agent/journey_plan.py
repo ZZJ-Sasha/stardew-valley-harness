@@ -68,6 +68,9 @@ def parse_journey(text: str) -> JourneyTask:
         raise StopRun("请只指定一个金币上限或不买种子。")
     cap = _amount(caps[0]) if caps else 0 if no_buy else None
     s = re.sub(rf"{_BUDGET}|{_NO_BUY}", "", s).strip("，,、")
+    additional = re.fullmatch(rf"再(?:购买|买|采购)({_NUMBER})(?:颗|个|包|袋|粒)(?:种子)?", s)
+    if additional and not no_buy and (count := _number(additional[1])):
+        return JourneyTask("buy", buy=count, cap=cap, extra=True)
     match = _BUY.fullmatch(s)
     if match:
         extra, number, crop, grow = match.groups()
