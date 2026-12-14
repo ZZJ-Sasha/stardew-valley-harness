@@ -98,8 +98,25 @@ def load_sample(game: StarDojoAdapter) -> dict:
 
 def _trades(events: list[dict], case: Case, start: dict) -> bool:
     # 以每次真实发包前后的菜单观察核对扣款，避免净库存相等掩盖多扣、漏买或错买。
-    checks = [r for r in events if (r["event"] == "snapshot" and r["phase"] in
-              ("before_buy_seed", "after_buy_seed")) or (r["event"] == "action" and r["name"] == "buy_seed")]
+    checks = []
+    for i, event in enumerate(events):
+        if event["event"] == "task_end" and len(checks) % 3:
+            return False  # 禁止跨进程补齐一笔缺失回执的交易。
+        if event["event"] == "action" and event["name"] == "buy_seed":
+            checks.append(event)
+        if event["event"] != "snapshot" or event["phase"] not in ("before_buy_seed", "after_buy_seed"):
+            continue
+        # 停止恰好发生在截图与发包之间。仅当紧接着任务中止且资产未变，才允许没有对应购买动作。
+        following = events[i + 1] if i + 1 < len(events) else {}
+        if (event["phase"] == "before_buy_seed" and following.get("event") == "task_end"
+                and following.get("status") == "stopped"):
+            previous = checks[-1]["observation"] if checks and len(checks) % 3 == 0 else start
+            old, new = previous["Player"], event["observation"]["Player"]
+            if (len(checks) % 3 or old["Money"] != new["Money"]
+                    or old["Inventory"] != new["Inventory"]):
+                return False
+            continue
+        checks.append(event)
     if len(checks) != case.bought * 3:
         return False
     expected = seeds(start)
@@ -107,6 +124,7 @@ def _trades(events: list[dict], case: Case, start: dict) -> bool:
     for index in range(0, len(checks), 3):
         first, sent, last = checks[index:index + 3]
         if (first.get("phase") != "before_buy_seed" or last.get("phase") != "after_buy_seed"
+                or first["step"] != sent["step"] or sent["step"] != last["step"]
                 or sent.get("args") != [case.seed, price]):
             return False
         old, new = first["observation"], last["observation"]

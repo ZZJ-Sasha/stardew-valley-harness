@@ -183,6 +183,8 @@ class JourneyRunner(ProductionRunner):
                 self.log.check_stop()
                 raw = travel.open_shop()
             while trip.bought < trip.purchase:
+                # 上一颗进度发布后可能收到停止请求。下一颗读帧前和发包前都检查。
+                self.log.check_stop()
                 shop = inspect_world(raw)
                 if (not shop.shop or not OPEN <= shop.time < CLOSE
                         or shop.prices[trip.seed] != trip.price or shop.money < trip.price

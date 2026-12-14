@@ -4,6 +4,7 @@ import io
 import json
 import sys
 from contextlib import redirect_stdout
+from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -74,6 +75,20 @@ class LiveV6Tests(TestCase):
                 self.game.__init__()
                 self.game.raw["LoadId"] = format(index, "032x")
                 self.run_case(live.CASES["auto"], resume=name)
+
+    def test_stopped_before_send_cannot_hide_a_missing_receipt(self):
+        case = live.CASES["auto"]
+        folders, before, _ = self.run_case(case, resume="partial-resume")
+        first, second = ([json.loads(line) for line in (folder / "events.jsonl").read_text().splitlines()]
+                         for folder in folders)
+        preview = deepcopy(next(event for event in second if event.get("phase") == "before_buy_seed"))
+        first.insert(-1, preview)
+        self.assertTrue(live._trades(first + second, case, before))
+        preview["observation"]["Player"]["Money"] -= 20
+        self.assertFalse(live._trades(first + second, case, before))
+        preview["observation"]["Player"]["Money"] += 20
+        first.insert(-1, dict(event="action", name="buy_seed", args=["472", 20], step=preview["step"]))
+        self.assertFalse(live._trades(first + second, case, before))
 
     def test_replay_and_evidence_fail_on_corrupted_transaction_or_route(self):
         case = live.CASES["auto"]
